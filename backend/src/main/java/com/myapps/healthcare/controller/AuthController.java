@@ -1,0 +1,465 @@
+package com.myapps.healthcare.controller;
+
+import com.myapps.healthcare.common.InvalidOperationException;
+import com.myapps.healthcare.model.Doctor;
+import com.myapps.healthcare.model.DoctorType;
+import com.myapps.healthcare.model.Hospital;
+import com.myapps.healthcare.model.Patient;
+import com.myapps.healthcare.model.Receptionist;
+import com.myapps.healthcare.model.RefreshToken;
+import com.myapps.healthcare.model.TokenBlacklist;
+import com.myapps.healthcare.repository.DoctorRepository;
+import com.myapps.healthcare.repository.HospitalRepository;
+import com.myapps.healthcare.repository.PatientRepository;
+import com.myapps.healthcare.repository.ReceptionistRepository;
+import com.myapps.healthcare.repository.RefreshTokenRepository;
+import com.myapps.healthcare.repository.TokenBlacklistRepository;
+import com.myapps.healthcare.security.JwtService;
+import com.myapps.healthcare.service.OtpService;
+import com.myapps.healthcare.service.GeocodingService;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.*;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/auth")
+@RequiredArgsConstructor
+@Slf4j
+public class AuthController {
+
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+    private final DoctorRepository doctorRepository;
+    private final PatientRepository patientRepository;
+    private final ReceptionistRepository receptionistRepository;
+    private final HospitalRepository hospitalRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final OtpService otpService;
+    private final GeocodingService geocodingService;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final TokenBlacklistRepository tokenBlacklistRepository;
+
+    // --- 1. Login ---
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
+        );
+
+        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+        String role = determineRole(request.getEmail());
+        String token = jwtService.generateToken(userDetails);
+
+        // Generate refresh token
+        String refreshTokenStr = UUID.randomUUID().toString();
+        RefreshToken refreshToken = RefreshToken.builder()
+                .token(refreshTokenStr)
+                .email(request.getEmail())
+                .role(role)
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusDays(7))
+                .build();
+        refreshTokenRepository.save(refreshToken);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("token", token);
+        response.put("refreshToken", refreshTokenStr);
+        response.put("role", role);
+        response.put("email", request.getEmail());
+
+        if ("DOCTOR".equals(role)) {
+            Optional<Doctor> doc = doctorRepository.findByEmail(request.getEmail());
+            if (doc.isPresent()) {
+                response.put("requiresPasswordChange", doc.get().isPasswordChangeRequired());
+                response.put("userId", doc.get().getId());
+            }
+        } else if ("PATIENT".equals(role)) {
+            patientRepository.findByEmail(request.getEmail())
+                .ifPresent(p -> response.put("userId", p.getId()));
+        } else if ("RECEPTIONIST".equals(role)) {
+            receptionistRepository.findByEmail(request.getEmail())
+                .ifPresent(r -> response.put("userId", r.getId()));
+        }
+
+        return ResponseEntity.ok(response);
+    }
+
+    // --- 2. Change Password (all roles, requires current password verification) ---
+    @PostMapping("/change-password")
+    public ResponseEntity<?> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getPrincipal() == null) {
+            return ResponseEntity.status(401).body("Authentication required.");
+        }
+        String email = ((UserDetails) auth.getPrincipal()).getUsername();
+
+        // Try doctor
+        Optional<Doctor> doctorOpt = doctorRepository.findByEmail(email);
+        if (doctorOpt.isPresent()) {
+            Doctor doctor = doctorOpt.get();
+            if (!passwordEncoder.matches(request.getCurrentPassword(), doctor.getPassword())) {
+                return ResponseEntity.badRequest().body("Current password is incorrect.");
+            }
+            doctor.setPassword(passwordEncoder.encode(request.getNewPassword()));
+            doctor.setPasswordChangeRequired(false);
+            doctorRepository.save(doctor);
+            return ResponseEntity.ok("Password changed successfully.");
+        }
+
+        // Try patient
+        Optional<Patient> patientOpt = patientRepository.findByEmail(email);
+        if (patientOpt.isPresent()) {
+            Patient patient = patientOpt.get();
+            if (!passwordEncoder.matches(request.getCurrentPassword(), patient.getPassword())) {
+                return ResponseEntity.badRequest().body("Current password is incorrect.");
+            }
+            patient.setPassword(passwordEncoder.encode(request.getNewPassword()));
+            patientRepository.save(patient);
+            return ResponseEntity.ok("Password changed successfully.");
+        }
+
+        // Try receptionist
+        Optional<Receptionist> receptionistOpt = receptionistRepository.findByEmail(email);
+        if (receptionistOpt.isPresent()) {
+            Receptionist receptionist = receptionistOpt.get();
+            if (!passwordEncoder.matches(request.getCurrentPassword(), receptionist.getPassword())) {
+                return ResponseEntity.badRequest().body("Current password is incorrect.");
+            }
+            receptionist.setPassword(passwordEncoder.encode(request.getNewPassword()));
+            receptionistRepository.save(receptionist);
+            return ResponseEntity.ok("Password changed successfully.");
+        }
+
+        return ResponseEntity.badRequest().body("User not found.");
+    }
+
+    // --- 3. Register Hospital ---
+    @PostMapping("/register/hospital")
+    public ResponseEntity<?> registerHospital(@Valid @RequestBody HospitalRegistrationRequest request) {
+        if (receptionistRepository.findByEmail(request.getEmail()).isPresent() ||
+                doctorRepository.findByEmail(request.getEmail()).isPresent() ||
+                patientRepository.findByEmail(request.getEmail()).isPresent()) {
+            return ResponseEntity.badRequest().body("Email already in use.");
+        }
+
+        Hospital hospital = new Hospital();
+        hospital.setName(request.getHospitalName());
+        hospital.setAddress(request.getAddress());
+        hospital.setCity(request.getCity());
+        hospital.setState(request.getState());
+        hospital.setHospitalType(request.getHospitalType());
+        if (request.getTotalBeds() != null) hospital.setTotalBeds(request.getTotalBeds());
+        hospital.setEmergencyServices(request.isEmergencyServices());
+        hospital.setOwnerEmail(request.getEmail());
+        if (request.getContactNumber() != null) hospital.setContactNumber(request.getContactNumber());
+        hospital.setRegistrationDocument(request.getRegistrationDocument());
+        hospital.setLatitude(request.getLatitude());
+        hospital.setLongitude(request.getLongitude());
+        // Geocode fallback: derive lat/lng from address if not provided
+        if ((hospital.getLatitude() == null || hospital.getLongitude() == null)
+                && request.getAddress() != null && request.getCity() != null) {
+            try {
+                double[] coords = geocodingService.forwardGeocode(request.getAddress() + ", " + request.getCity()
+                        + (request.getState() != null ? ", " + request.getState() : "") + ", India");
+                if (coords != null) { hospital.setLatitude(coords[0]); hospital.setLongitude(coords[1]); }
+            } catch (Exception e) { log.debug("Geocoding failed for hospital registration: {}", e.getMessage()); }
+        }
+        hospital.setVerificationStatus(com.myapps.healthcare.model.VerificationStatus.PENDING);
+        hospital = hospitalRepository.save(hospital);
+
+        Receptionist admin = new Receptionist();
+        admin.setFirstName(request.getAdminFirstName());
+        admin.setLastName(request.getAdminLastName());
+        admin.setEmail(request.getEmail());
+        admin.setPassword(passwordEncoder.encode(request.getPassword()));
+        admin.setHospitalId(hospital.getId());
+        
+        receptionistRepository.save(admin);
+
+        return ResponseEntity.ok("Hospital & Admin registered successfully.");
+    }
+
+    // --- 4. Register Doctor (Self-Service - INDIVIDUAL) ---
+    @PostMapping("/register/doctor")
+    public ResponseEntity<?> registerDoctor(@Valid @RequestBody DoctorRegistrationRequest request) {
+        if (doctorRepository.findByEmail(request.getEmail()).isPresent() ||
+                patientRepository.findByEmail(request.getEmail()).isPresent() ||
+                receptionistRepository.findByEmail(request.getEmail()).isPresent()) {
+            return ResponseEntity.badRequest().body("Email already in use.");
+        }
+        Doctor doctor = Doctor.builder()
+                .firstName(request.getFirstName())
+                .lastName(request.getLastName())
+                .email(request.getEmail())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .specialty(request.getSpecialty())
+                .contact(request.getContact())
+                .available(true)
+                .isPasswordChangeRequired(false)
+                .doctorType(DoctorType.INDIVIDUAL)
+                .clinicName(request.getClinicName())
+                .clinicAddress(request.getClinicAddress())
+                .clinicContact(request.getClinicContact())
+                .clinicCity(request.getClinicCity())
+                .latitude(request.getLatitude())
+                .longitude(request.getLongitude())
+                .build();
+        // Geocode fallback: derive lat/lng from clinic address if not provided
+        if ((doctor.getLatitude() == null || doctor.getLongitude() == null)
+                && request.getClinicAddress() != null && request.getClinicCity() != null) {
+            try {
+                double[] coords = geocodingService.forwardGeocode(request.getClinicAddress() + ", " + request.getClinicCity() + ", India");
+                if (coords != null) { doctor.setLatitude(coords[0]); doctor.setLongitude(coords[1]); }
+            } catch (Exception e) { log.debug("Geocoding failed for doctor registration: {}", e.getMessage()); }
+        }
+        doctorRepository.save(doctor);
+        return ResponseEntity.ok("Doctor registered successfully.");
+    }
+
+    // --- 5. Register Patient ---
+    @PostMapping("/register/patient")
+    public ResponseEntity<?> registerPatient(@Valid @RequestBody PatientRegistrationRequest request) {
+        if (patientRepository.findByEmail(request.getEmail()).isPresent() ||
+                doctorRepository.findByEmail(request.getEmail()).isPresent() ||
+                receptionistRepository.findByEmail(request.getEmail()).isPresent()) {
+            return ResponseEntity.badRequest().body("Email already in use.");
+        }
+        Patient patient = new Patient();
+        patient.setFirstName(request.getFirstName());
+        patient.setLastName(request.getLastName());
+        patient.setEmail(request.getEmail());
+        patient.setPassword(passwordEncoder.encode(request.getPassword()));
+        patient.setContactNumber(request.getContactNumber());
+        patient.setGender(request.getGender());
+        patient.setAge(request.getAge());
+        patient.setAddress(request.getAddress());
+        patient.setCity(request.getCity());
+        patient.setLatitude(request.getLatitude());
+        patient.setLongitude(request.getLongitude());
+        // Geocode fallback
+        if ((patient.getLatitude() == null || patient.getLongitude() == null)
+                && request.getAddress() != null && request.getCity() != null) {
+            try {
+                double[] coords = geocodingService.forwardGeocode(request.getAddress() + ", " + request.getCity() + ", India");
+                if (coords != null) { patient.setLatitude(coords[0]); patient.setLongitude(coords[1]); }
+            } catch (Exception e) { log.debug("Geocoding failed for patient registration: {}", e.getMessage()); }
+        }
+        
+        patientRepository.save(patient);
+        return ResponseEntity.ok("Patient registered successfully.");
+    }
+
+    // --- 6. Forgot Password — sends OTP to email ---
+    @PostMapping("/forgot-password")
+    public ResponseEntity<?> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        String email = request.getEmail();
+        // Verify that the email exists in at least one role
+        boolean exists = doctorRepository.findByEmail(email).isPresent()
+                || patientRepository.findByEmail(email).isPresent()
+                || receptionistRepository.findByEmail(email).isPresent();
+        if (!exists) {
+            // Return generic message to avoid email enumeration
+            return ResponseEntity.ok("If this email is registered, you will receive a verification code.");
+        }
+        otpService.generateAndSendOtp(email);
+        return ResponseEntity.ok("If this email is registered, you will receive a verification code.");
+    }
+
+    // --- 7. Reset Password — validates OTP and sets new password ---
+    @PostMapping("/reset-password")
+    public ResponseEntity<?> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        // Validate OTP (throws exception if invalid)
+        otpService.validateOtp(request.getEmail(), request.getOtp());
+
+        // Reset password across all roles
+        boolean passwordReset = false;
+
+        Optional<Doctor> doctorOpt = doctorRepository.findByEmail(request.getEmail());
+        if (doctorOpt.isPresent()) {
+            Doctor doctor = doctorOpt.get();
+            doctor.setPassword(passwordEncoder.encode(request.getNewPassword()));
+            doctor.setPasswordChangeRequired(false);
+            doctorRepository.save(doctor);
+            passwordReset = true;
+        }
+
+        Optional<Patient> patientOpt = patientRepository.findByEmail(request.getEmail());
+        if (patientOpt.isPresent()) {
+            Patient patient = patientOpt.get();
+            patient.setPassword(passwordEncoder.encode(request.getNewPassword()));
+            patientRepository.save(patient);
+            passwordReset = true;
+        }
+
+        Optional<Receptionist> receptionistOpt = receptionistRepository.findByEmail(request.getEmail());
+        if (receptionistOpt.isPresent()) {
+            Receptionist receptionist = receptionistOpt.get();
+            receptionist.setPassword(passwordEncoder.encode(request.getNewPassword()));
+            receptionistRepository.save(receptionist);
+            passwordReset = true;
+        }
+
+        if (!passwordReset) {
+            return ResponseEntity.badRequest().body("User not found.");
+        }
+        return ResponseEntity.ok("Password reset successfully. You can now log in with your new password.");
+    }
+
+    // --- 8. Refresh Token — issue new access token using refresh token ---
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
+        Optional<RefreshToken> tokenOpt = refreshTokenRepository.findByToken(request.getRefreshToken());
+        if (tokenOpt.isEmpty()) {
+            return ResponseEntity.status(401).body("Invalid or expired refresh token.");
+        }
+        RefreshToken refreshToken = tokenOpt.get();
+        if (refreshToken.getExpiresAt().isBefore(LocalDateTime.now())) {
+            refreshTokenRepository.delete(refreshToken);
+            return ResponseEntity.status(401).body("Refresh token has expired. Please log in again.");
+        }
+
+        // Build UserDetails from stored role
+        String authority = "ROLE_" + refreshToken.getRole();
+        UserDetails userDetails = new User(
+                refreshToken.getEmail(), "",
+                List.of(new SimpleGrantedAuthority(authority))
+        );
+        String newAccessToken = jwtService.generateToken(userDetails);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("token", newAccessToken);
+        response.put("role", refreshToken.getRole());
+        return ResponseEntity.ok(response);
+    }
+
+    // --- 9. Logout — blacklist current access token + delete refresh token ---
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(@RequestHeader("Authorization") String authHeader,
+                                     @RequestBody(required = false) RefreshTokenRequest request) {
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String jwt = authHeader.substring(7);
+            try {
+                String jti = jwtService.extractJti(jwt);
+                String email = jwtService.extractUsername(jwt);
+                if (jti != null) {
+                    tokenBlacklistRepository.save(TokenBlacklist.builder()
+                            .jti(jti)
+                            .email(email)
+                            .blacklistedAt(LocalDateTime.now())
+                            .build());
+                }
+            } catch (Exception e) {
+                log.debug("Token blacklisting skipped (expired token): {}", e.getMessage());
+            }
+        }
+        // Delete refresh token if provided
+        if (request != null && request.getRefreshToken() != null) {
+            refreshTokenRepository.deleteByToken(request.getRefreshToken());
+        }
+        return ResponseEntity.ok("Logged out successfully.");
+    }
+
+    // Helper
+    private String determineRole(String email) {
+        if (doctorRepository.findByEmail(email).isPresent()) return "DOCTOR";
+        if (receptionistRepository.findByEmail(email).isPresent()) return "RECEPTIONIST";
+        if (patientRepository.findByEmail(email).isPresent()) return "PATIENT";
+        return "UNKNOWN";
+    }
+
+    // DTOs with validation
+    @Data static class LoginRequest {
+        @NotBlank(message = "Email is required") @Email(message = "Invalid email format")
+        private String email;
+        @NotBlank(message = "Password is required")
+        private String password;
+    }
+
+    @Data static class ChangePasswordRequest {
+        @NotBlank(message = "Current password is required")
+        private String currentPassword;
+        @NotBlank(message = "New password is required")
+        @Size(min = 8, message = "Password must be at least 8 characters")
+        private String newPassword;
+    }
+    
+    @Data static class DoctorRegistrationRequest {
+        @NotBlank(message = "First name is required") private String firstName;
+        @NotBlank(message = "Last name is required") private String lastName;
+        @NotBlank(message = "Email is required") @Email(message = "Invalid email format") private String email;
+        @NotBlank(message = "Password is required") @Size(min = 8, message = "Password must be at least 8 characters") private String password;
+        @NotBlank(message = "Specialty is required") private String specialty;
+        private String contact;
+        private String clinicName; private String clinicAddress;
+        private String clinicContact; private String clinicCity;
+        private Double latitude; private Double longitude;
+    }
+
+    @Data static class PatientRegistrationRequest {
+        @NotBlank(message = "First name is required") private String firstName;
+        @NotBlank(message = "Last name is required") private String lastName;
+        @NotBlank(message = "Email is required") @Email(message = "Invalid email format") private String email;
+        @NotBlank(message = "Password is required") @Size(min = 8, message = "Password must be at least 8 characters") private String password;
+        private String contactNumber; private String gender; private int age;
+        private String address; private String city;
+        private Double latitude; private Double longitude;
+    }
+
+    @Data static class HospitalRegistrationRequest {
+        @NotBlank(message = "Hospital name is required") private String hospitalName;
+        @NotBlank(message = "Address is required") private String address;
+        @NotBlank(message = "City is required") private String city;
+        private String state;
+        private String hospitalType;     // Government, Private, Trust, Clinic
+        private Integer totalBeds;
+        private boolean emergencyServices;
+        private String registrationDocument; // URL/path
+        @NotBlank(message = "Admin first name is required") private String adminFirstName;
+        @NotBlank(message = "Admin last name is required") private String adminLastName;
+        @NotBlank(message = "Email is required") @Email(message = "Invalid email format") private String email;
+        @NotBlank(message = "Password is required") @Size(min = 8, message = "Password must be at least 8 characters") private String password;
+        private String contactNumber;
+        private Double latitude; private Double longitude;
+    }
+
+    @Data static class ForgotPasswordRequest {
+        @NotBlank(message = "Email is required") @Email(message = "Invalid email format")
+        private String email;
+    }
+
+    @Data static class ResetPasswordRequest {
+        @NotBlank(message = "Email is required") @Email(message = "Invalid email format")
+        private String email;
+        @NotBlank(message = "OTP is required")
+        private String otp;
+        @NotBlank(message = "New password is required")
+        @Size(min = 8, message = "Password must be at least 8 characters")
+        private String newPassword;
+    }
+
+    @Data static class RefreshTokenRequest {
+        @NotBlank(message = "Refresh token is required")
+        private String refreshToken;
+    }
+}

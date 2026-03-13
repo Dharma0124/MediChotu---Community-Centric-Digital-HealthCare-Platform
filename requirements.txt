@@ -1,0 +1,51 @@
+# ============================================
+# Health Care Management System - Requirements
+# ============================================
+
+# ---------------------------
+# Backend (Java / Spring Boot)
+# ---------------------------
+# Java 17
+# Maven 3.x
+# Spring Boot 3.4.1
+# Spring Boot Starter Web
+# Spring Boot Starter Data MongoDB
+# Spring Boot Starter Security
+# Spring Boot Starter Mail
+# Spring Boot Starter Validation
+# Spring Boot Starter AOP
+# Spring AI OpenAI Starter 1.0.0-M5
+# Lombok
+# JJWT (JSON Web Token) 0.11.5
+# Aho-Corasick 0.6.3
+# Spring Retry
+
+# ---------------------------
+# Frontend (React / Node.js)
+# ---------------------------
+# Node.js (v18+ recommended)
+# npm or yarn
+# React 19.2.0
+# React DOM 19.2.0
+# React Router DOM 7.11.0
+# Axios 1.13.2
+# Leaflet 1.9.4
+# React Leaflet 5.0.0
+# Lucide React 0.562.0
+# React Hot Toast 2.6.0
+# React Markdown 10.1.0
+# Vite 7.2.4
+# Tailwind CSS 4.1.18
+# PostCSS 8.5.6
+# ESLint 9.39.1
+
+# ---------------------------
+# Database
+# ---------------------------
+# MongoDB (local or Atlas)
+
+# ---------------------------
+# Python (structure.py only)
+# ---------------------------
+# No third-party Python packages required.
+# Uses only the standard library (os, pathlib).

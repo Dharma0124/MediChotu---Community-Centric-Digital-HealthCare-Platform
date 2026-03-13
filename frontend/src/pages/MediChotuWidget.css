@@ -1,0 +1,231 @@
+/* --- MediChotu Widget Styles --- */
+
+/* Slide-up animation for chat window */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-slideUp {
+  animation: slideUp 0.25s ease-out;
+}
+
+/* --- CHAT WINDOW (larger, responsive) --- */
+.medichotu-chat-window {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  width: 420px;
+  height: 620px;
+  max-height: calc(100vh - 40px);
+  background: white;
+  border-radius: 1rem;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  z-index: 50;
+  overflow: hidden;
+}
+
+/* Mobile: full-screen overlay */
+@media (max-width: 480px) {
+  .medichotu-chat-window {
+    bottom: 0;
+    right: 0;
+    width: 100vw;
+    height: 100vh;
+    max-height: 100vh;
+    border-radius: 0;
+  }
+}
+
+/* Small tablets */
+@media (min-width: 481px) and (max-width: 640px) {
+  .medichotu-chat-window {
+    width: calc(100vw - 24px);
+    right: 12px;
+    bottom: 12px;
+    height: calc(100vh - 80px);
+  }
+}
+
+/* --- FLOATING BOT BUTTON --- */
+.widget-bot-wrapper {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 100px;
+  height: 130px;
+  cursor: pointer;
+  z-index: 50;
+  transition: transform 0.2s;
+}
+.widget-bot-wrapper:hover {
+  transform: scale(1.08);
+}
+
+/* Float animation */
+.widget-medichotu {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: widgetFloat 3s ease-in-out infinite;
+}
+@keyframes widgetFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+/* --- HEAD --- */
+.widget-head {
+  width: 65px;
+  height: 46px;
+  background: radial-gradient(circle at 30% 30%, #92FE9D, #00C9FF, #0099CC);
+  border-radius: 33px 33px 26px 26px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: inset -3px -3px 10px rgba(0,0,0,0.15);
+  border-bottom: 3px solid #0F172A;
+}
+
+/* --- ANTENNA --- */
+.widget-antenna {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  height: 14px;
+  background: #0F172A;
+  z-index: 5;
+}
+.widget-antenna::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: -5px;
+  width: 13px;
+  height: 13px;
+  background: #000;
+  border-radius: 50%;
+}
+
+/* --- VISOR --- */
+.widget-visor {
+  width: 50px;
+  height: 26px;
+  background: #1E293B;
+  border-radius: 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255,255,255,0.12);
+}
+
+/* --- EYES --- */
+.widget-eyes {
+  display: flex;
+  gap: 14px;
+  margin-top: 2px;
+}
+.widget-eye {
+  width: 8px;
+  height: 8px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 2px rgba(255,255,255,0.3);
+}
+
+/* --- MOUTH --- */
+.widget-mouth {
+  width: 10px;
+  height: 4px;
+  border-bottom: 2px solid white;
+  border-radius: 50%;
+  margin-top: 2px;
+}
+
+/* --- NECK --- */
+.widget-neck {
+  width: 22px;
+  height: 8px;
+  background: #0F172A;
+  margin: -3px auto -2px;
+  border-radius: 5px;
+  position: relative;
+  z-index: 9;
+}
+
+/* --- BODY --- */
+.widget-body {
+  width: 52px;
+  height: 42px;
+  background: radial-gradient(circle at 30% 30%, #92FE9D, #00C9FF, #0099CC);
+  border-radius: 14px 14px 26px 26px;
+  margin: 2px auto 0;
+  position: relative;
+  z-index: 8;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: inset -2px -2px 6px rgba(0,0,0,0.1);
+}
+
+/* --- STETHOSCOPE --- */
+.widget-steth-u {
+  width: 36px;
+  height: 22px;
+  border-left: 2px solid #64748B;
+  border-right: 2px solid #64748B;
+  border-bottom: 2px solid #64748B;
+  border-radius: 0 0 20px 20px;
+  position: absolute;
+  top: -6px;
+}
+.widget-steth-disc {
+  width: 8px;
+  height: 8px;
+  background: radial-gradient(circle, #fff, #E2E8F0);
+  border: 1px solid #94A3B8;
+  border-radius: 50%;
+  position: absolute;
+  bottom: 4px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+
+/* --- SPEECH BUBBLE --- */
+.widget-speech-bubble {
+  position: absolute;
+  top: -40px;
+  right: 10px;
+  background: white;
+  border: 2px solid #1E293B;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: #1E293B;
+  font-weight: 600;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: scale(0);
+  transition: 0.3s;
+  z-index: 100;
+  box-shadow: 2px 2px 0 rgba(0,0,0,0.08);
+}
+.widget-speech-bubble.visible {
+  opacity: 1;
+  transform: scale(1);
+}
+.widget-speech-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  right: 20px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 6px solid #1E293B;
+}

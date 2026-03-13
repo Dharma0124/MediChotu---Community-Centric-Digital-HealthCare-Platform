@@ -1,0 +1,57 @@
+.login-page-container {
+  display: flex;
+  width: 100vw;  /* Full viewport width */
+  height: 100vh; /* Full viewport height */
+  overflow: hidden; /* Prevent internal scrolling */
+  background-color: #ffffff;
+}
+
+/* --- Left Image Column --- */
+.login-image-section {
+  width: 50%; /* Equal split */
+  height: 100%;
+  position: relative;
+  /* Ensure this points to the file in /public/login-hero.png */
+  background-image: url('/login-hero.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 40px;
+}
+
+/* ... keep your overlay and text styles ... */
+
+/* --- Right Form Column --- */
+.login-form-section {
+  width: 50%; /* Equal split */
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px;
+  background-color: #fff;
+  /* Only scroll the form part if the screen is very short */
+  overflow-y: auto; 
+}
+
+.login-form-content {
+  width: 100%;
+  max-width: 450px;
+  /* Add padding to ensure content doesn't touch edges */
+  padding: 2rem;
+}
+
+/* Responsive adjustment */
+@media (max-width: 1024px) {
+  .login-image-section { width: 40%; }
+  .login-form-section { width: 60%; }
+}
+
+@media (max-width: 768px) {
+  .login-image-section { display: none; }
+  .login-form-section { width: 100%; }
+}
