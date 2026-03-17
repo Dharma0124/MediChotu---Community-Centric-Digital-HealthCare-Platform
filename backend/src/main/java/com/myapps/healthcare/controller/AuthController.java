@@ -17,6 +17,8 @@ import com.myapps.healthcare.repository.TokenBlacklistRepository;
 import com.myapps.healthcare.security.JwtService;
 import com.myapps.healthcare.service.OtpService;
 import com.myapps.healthcare.service.GeocodingService;
+import com.myapps.healthcare.service.EmailVerificationService;
+import com.myapps.healthcare.service.EmailService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -59,6 +61,8 @@ public class AuthController {
     private final GeocodingService geocodingService;
     private final RefreshTokenRepository refreshTokenRepository;
     private final TokenBlacklistRepository tokenBlacklistRepository;
+    private final EmailVerificationService emailVerificationService;
+    private final EmailService emailService;
 
     // --- 1. Login ---
     @PostMapping("/login")
@@ -67,8 +71,43 @@ public class AuthController {
                 new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
         );
 
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+        // Check email verification status
         String role = determineRole(request.getEmail());
+        boolean emailVerified = false;
+
+        if ("DOCTOR".equals(role)) {
+            Optional<Doctor> doc = doctorRepository.findByEmail(request.getEmail());
+            if (doc.isPresent() && !doc.get().isEmailVerified()) {
+                return ResponseEntity.status(403).body(Map.of(
+                    "error", "Email not verified",
+                    "message", "Please verify your email address before logging in.",
+                    "email", request.getEmail()
+                ));
+            }
+            emailVerified = doc.map(Doctor::isEmailVerified).orElse(false);
+        } else if ("PATIENT".equals(role)) {
+            Optional<Patient> patient = patientRepository.findByEmail(request.getEmail());
+            if (patient.isPresent() && !patient.get().isEmailVerified()) {
+                return ResponseEntity.status(403).body(Map.of(
+                    "error", "Email not verified",
+                    "message", "Please verify your email address before logging in.",
+                    "email", request.getEmail()
+                ));
+            }
+            emailVerified = patient.map(Patient::isEmailVerified).orElse(false);
+        } else if ("RECEPTIONIST".equals(role)) {
+            Optional<Receptionist> receptionist = receptionistRepository.findByEmail(request.getEmail());
+            if (receptionist.isPresent() && !receptionist.get().isEmailVerified()) {
+                return ResponseEntity.status(403).body(Map.of(
+                    "error", "Email not verified",
+                    "message", "Please verify your email address before logging in.",
+                    "email", request.getEmail()
+                ));
+            }
+            emailVerified = receptionist.map(Receptionist::isEmailVerified).orElse(false);
+        }
+
+        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
         String token = jwtService.generateToken(userDetails);
 
         // Generate refresh token
@@ -87,6 +126,7 @@ public class AuthController {
         response.put("refreshToken", refreshTokenStr);
         response.put("role", role);
         response.put("email", request.getEmail());
+        response.put("emailVerified", emailVerified);
 
         if ("DOCTOR".equals(role)) {
             Optional<Doctor> doc = doctorRepository.findByEmail(request.getEmail());
@@ -194,10 +234,33 @@ public class AuthController {
         admin.setEmail(request.getEmail());
         admin.setPassword(passwordEncoder.encode(request.getPassword()));
         admin.setHospitalId(hospital.getId());
-        
-        receptionistRepository.save(admin);
 
-        return ResponseEntity.ok("Hospital & Admin registered successfully.");
+        // ========== EMAIL VERIFICATION ==========
+        admin.setEmailVerified(false);
+        String verificationToken = emailVerificationService.generateVerificationToken();
+        admin.setEmailVerificationToken(verificationToken);
+
+        admin = receptionistRepository.save(admin);
+
+        // Send verification email asynchronously
+        try {
+            emailService.sendEmailVerificationEmail(
+                request.getEmail(),
+                request.getAdminFirstName() + " " + request.getAdminLastName(),
+                verificationToken,
+                request.getFrontendUrl() != null ? request.getFrontendUrl() : "http://localhost:5173"
+            );
+            log.info("✅ Verification email sent to: {}", request.getEmail());
+        } catch (Exception e) {
+            log.error("⚠️ Failed to send verification email to {}: {}", request.getEmail(), e.getMessage());
+        }
+
+        return ResponseEntity.ok(Map.of(
+            "message", "Hospital & Admin registered successfully. Please check your email to verify your account.",
+            "email", request.getEmail(),
+            "hospitalId", hospital.getId(),
+            "requiresVerification", true
+        ));
     }
 
     // --- 4. Register Doctor (Self-Service - INDIVIDUAL) ---
@@ -233,8 +296,32 @@ public class AuthController {
                 if (coords != null) { doctor.setLatitude(coords[0]); doctor.setLongitude(coords[1]); }
             } catch (Exception e) { log.debug("Geocoding failed for doctor registration: {}", e.getMessage()); }
         }
-        doctorRepository.save(doctor);
-        return ResponseEntity.ok("Doctor registered successfully.");
+
+        // ========== EMAIL VERIFICATION ==========
+        doctor.setEmailVerified(false);
+        String verificationToken = emailVerificationService.generateVerificationToken();
+        doctor.setEmailVerificationToken(verificationToken);
+
+        doctor = doctorRepository.save(doctor);
+
+        // Send verification email asynchronously
+        try {
+            emailService.sendEmailVerificationEmail(
+                request.getEmail(),
+                request.getFirstName() + " " + request.getLastName(),
+                verificationToken,
+                request.getFrontendUrl() != null ? request.getFrontendUrl() : "http://localhost:5173"
+            );
+            log.info("✅ Verification email sent to: {}", request.getEmail());
+        } catch (Exception e) {
+            log.error("⚠️ Failed to send verification email to {}: {}", request.getEmail(), e.getMessage());
+        }
+
+        return ResponseEntity.ok(Map.of(
+            "message", "Doctor registered successfully. Please check your email to verify your account.",
+            "email", request.getEmail(),
+            "requiresVerification", true
+        ));
     }
 
     // --- 5. Register Patient ---
@@ -265,9 +352,32 @@ public class AuthController {
                 if (coords != null) { patient.setLatitude(coords[0]); patient.setLongitude(coords[1]); }
             } catch (Exception e) { log.debug("Geocoding failed for patient registration: {}", e.getMessage()); }
         }
-        
-        patientRepository.save(patient);
-        return ResponseEntity.ok("Patient registered successfully.");
+
+        // ========== EMAIL VERIFICATION ==========
+        patient.setEmailVerified(false);
+        String verificationToken = emailVerificationService.generateVerificationToken();
+        patient.setEmailVerificationToken(verificationToken);
+
+        patient = patientRepository.save(patient);
+
+        // Send verification email asynchronously
+        try {
+            emailService.sendEmailVerificationEmail(
+                request.getEmail(),
+                request.getFirstName() + " " + request.getLastName(),
+                verificationToken,
+                request.getFrontendUrl() != null ? request.getFrontendUrl() : "http://localhost:5173"
+            );
+            log.info("✅ Verification email sent to: {}", request.getEmail());
+        } catch (Exception e) {
+            log.error("⚠️ Failed to send verification email to {}: {}", request.getEmail(), e.getMessage());
+        }
+
+        return ResponseEntity.ok(Map.of(
+            "message", "Patient registered successfully. Please check your email to verify your account.",
+            "email", request.getEmail(),
+            "requiresVerification", true
+        ));
     }
 
     // --- 6. Forgot Password — sends OTP to email ---
@@ -380,6 +490,24 @@ public class AuthController {
         return ResponseEntity.ok("Logged out successfully.");
     }
 
+    // --- 10. Verify Email — validates verification token and marks email as verified ---
+    @PostMapping("/verify-email")
+    public ResponseEntity<?> verifyEmail(@Valid @RequestBody EmailVerificationRequest request) {
+        boolean isValid = emailVerificationService.validateEmailToken(request.getEmail(), request.getToken());
+        
+        if (!isValid) {
+            return ResponseEntity.badRequest().body(Map.of(
+                "error", "Invalid or expired verification token",
+                "message", "The verification link is invalid or has expired. Please request a new one."
+            ));
+        }
+
+        return ResponseEntity.ok(Map.of(
+            "message", "Email verified successfully! You can now log in.",
+            "email", request.getEmail()
+        ));
+    }
+
     // Helper
     private String determineRole(String email) {
         if (doctorRepository.findByEmail(email).isPresent()) return "DOCTOR";
@@ -414,6 +542,7 @@ public class AuthController {
         private String clinicName; private String clinicAddress;
         private String clinicContact; private String clinicCity;
         private Double latitude; private Double longitude;
+        private String frontendUrl;  // Frontend URL for verification email link
     }
 
     @Data static class PatientRegistrationRequest {
@@ -424,6 +553,7 @@ public class AuthController {
         private String contactNumber; private String gender; private int age;
         private String address; private String city;
         private Double latitude; private Double longitude;
+        private String frontendUrl;  // Frontend URL for verification email link
     }
 
     @Data static class HospitalRegistrationRequest {
@@ -441,6 +571,7 @@ public class AuthController {
         @NotBlank(message = "Password is required") @Size(min = 8, message = "Password must be at least 8 characters") private String password;
         private String contactNumber;
         private Double latitude; private Double longitude;
+        private String frontendUrl;  // Frontend URL for verification email link
     }
 
     @Data static class ForgotPasswordRequest {
@@ -461,5 +592,12 @@ public class AuthController {
     @Data static class RefreshTokenRequest {
         @NotBlank(message = "Refresh token is required")
         private String refreshToken;
+    }
+
+    @Data static class EmailVerificationRequest {
+        @NotBlank(message = "Email is required") @Email(message = "Invalid email format")
+        private String email;
+        @NotBlank(message = "Verification token is required")
+        private String token;
     }
 }

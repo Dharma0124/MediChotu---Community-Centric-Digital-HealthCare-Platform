@@ -13,6 +13,7 @@ export default function SettingsPage() {
     contactNumber: '',
     email: '',
     age: '',
+    dateOfBirth: '',
     gender: '',
     bloodGroup: '',
     allergies: '',
@@ -53,6 +54,7 @@ export default function SettingsPage() {
           contactNumber: data.contactNumber || data.contact || '',
           email: data.email || '',
           age: data.age || '',
+          dateOfBirth: data.dateOfBirth || '',
           gender: data.gender || '',
           bloodGroup: data.bloodGroup || '',
           allergies: data.allergies || '',
@@ -84,6 +86,7 @@ export default function SettingsPage() {
         lastName: formData.lastName,
         contactNumber: formData.contactNumber,
         age: parseInt(formData.age) || 0,
+        dateOfBirth: formData.dateOfBirth || null,
         gender: formData.gender,
         bloodGroup: formData.bloodGroup || null,
         allergies: formData.allergies || null,
@@ -185,6 +188,19 @@ export default function SettingsPage() {
                     <option value="Other">Other</option>
                   </select>
                 </div>
+              </div>
+            )}
+
+            {/* Date of Birth (Patients only) */}
+            {role === 'PATIENT' && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth</label>
+                <input 
+                  type="date" 
+                  value={formData.dateOfBirth}
+                  onChange={(e) => setFormData({...formData, dateOfBirth: e.target.value})}
+                  className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                />
               </div>
             )}
 

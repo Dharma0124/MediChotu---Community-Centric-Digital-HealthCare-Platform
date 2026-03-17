@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -58,6 +59,7 @@ public class PatientController {
         if (request.getLastName() != null) patient.setLastName(request.getLastName());
         if (request.getContactNumber() != null) patient.setContactNumber(request.getContactNumber());
         if (request.getAge() > 0) patient.setAge(request.getAge());
+        if (request.getDateOfBirth() != null) patient.setDateOfBirth(request.getDateOfBirth());  // NEW: Support dateOfBirth
         if (request.getGender() != null) patient.setGender(request.getGender());
 
         // Medical profile fields
@@ -90,6 +92,7 @@ public class PatientController {
         @Size(max = 100) private String lastName;
         @Size(max = 15) private String contactNumber;
         private int age;
+        @Size(max = 10) private LocalDate dateOfBirth;  // NEW: Support dateOfBirth updates
         @Size(max = 20) private String gender;
         // Medical profile
         @Size(max = 10) private String bloodGroup;
@@ -100,6 +103,7 @@ public class PatientController {
         // Location
         @Size(max = 500) private String address;
         @Size(max = 100) private String city;
-        private Double latitude; private Double longitude;
+        private Double latitude; 
+        private Double longitude;
     }
 }

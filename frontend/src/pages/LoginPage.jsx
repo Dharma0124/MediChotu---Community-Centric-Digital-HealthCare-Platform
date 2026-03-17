@@ -104,7 +104,19 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const response = await api.post('/api/auth/login', formData);
-      const { token, role, userId, requiresPasswordChange } = response.data;
+      const { token, role, userId, requiresPasswordChange, emailVerified } = response.data;
+      
+      // Check if email is verified
+      if (emailVerified === false) {
+        setBotState('sad');
+        setBotMessage("Email Not Verified!");
+        setShowBubble(true);
+        setTimeout(() => { setBotState('idle'); setShowBubble(false); }, 3000);
+        setError('Please verify your email address before logging in. Check your inbox for the verification link.');
+        setLoading(false);
+        return;
+      }
+
       if (!token || !role) throw new Error("Login failed");
 
       // Store auth data immediately (not in setTimeout)
@@ -130,11 +142,20 @@ export default function LoginPage() {
 
     } catch (err) {
       console.error(err);
-      setBotState('sad');
-      setBotMessage("Login Failed!");
-      setShowBubble(true);
-      setTimeout(() => { setBotState('idle'); setShowBubble(false); }, 3000);
-      setError(err.response?.data?.message || err.response?.data || 'Invalid credentials.');
+      // Check for email verification error (403)
+      if (err.response?.status === 403 && err.response?.data?.error === 'Email not verified') {
+        setBotState('sad');
+        setBotMessage("Email Not Verified!");
+        setShowBubble(true);
+        setTimeout(() => { setBotState('idle'); setShowBubble(false); }, 3000);
+        setError(err.response?.data?.message || 'Please verify your email address before logging in.');
+      } else {
+        setBotState('sad');
+        setBotMessage("Login Failed!");
+        setShowBubble(true);
+        setTimeout(() => { setBotState('idle'); setShowBubble(false); }, 3000);
+        setError(err.response?.data?.message || err.response?.data || 'Invalid credentials.');
+      }
     } finally {
       setLoading(false);
     }

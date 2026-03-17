@@ -28,36 +28,60 @@ import java.util.List;
 public class Patient implements UserDetails {
 
     @Id
-    private String id;
+    private String id;  // Unique MongoDB ObjectId - used for all queries and storage
 
-    private String firstName;
-    private String lastName;
-
+    // ========== SYSTEM-ONLY FIELDS (Never Editable) ==========
+    // Email & password cannot be changed via any endpoint
+    // Use separate /api/auth/change-password endpoint for password changes
+    
     @Indexed(unique = true)
-    private String email;
-
+    private String email;  // Unique across system - used for authentication
+    
     @JsonIgnore
-    private String password;
+    private String password;  // Encrypted password - never returned in API responses
 
-    private String contactNumber;
-    private String gender;
-    private int age; // Legacy field, prefer dateOfBirth
-    private LocalDate dateOfBirth;
+    // ========== EMAIL VERIFICATION (Security Feature) ==========
+    // Email must be verified before patient can fully use the platform
+    
+    @Builder.Default
+    private boolean emailVerified = false;  // Whether patient has verified their email
+    
+    @JsonIgnore
+    private String emailVerificationToken;  // Token sent to email for verification link
 
-    // --- Medical Profile ---
-    private String bloodGroup;             // e.g., "A+", "O-", "B+"
-    private String allergies;              // comma-separated: "Penicillin,Dust"
-    private String preExistingConditions;  // comma-separated: "Diabetes,Hypertension"
-    private String emergencyContactName;
-    private String emergencyContactNumber;
+    // ========== PATIENT-EDITABLE FIELDS (Personal & Demographics) ==========
+    // Can be edited by patient themselves via /api/patient/profile/update
+    
+    private String firstName;      // First name (given name)
+    private String lastName;       // Last name (surname/family name)
+    private String contactNumber;  // Primary phone/mobile number
+    private String gender;         // Gender identity (MALE, FEMALE, OTHER)
+    private LocalDate dateOfBirth; // Date of birth (YYYY-MM-DD format) - preferred over age
+    private int age;               // Age (LEGACY - use dateOfBirth instead for accuracy)
 
-    // --- Location ---
-    private String address;
+    // ========== MEDICAL PROFILE (Patient Health Information) ==========
+    // Medical history and health-related information
+    
+    private String bloodGroup;             // Blood group (e.g., "A+", "O-", "B+", "AB-")
+    private String allergies;              // Known allergies (comma-separated: "Penicillin,Dust")
+    private String preExistingConditions;  // Pre-existing medical conditions (comma-separated: "Diabetes,Hypertension")
+    private String emergencyContactName;   // Name of person to contact in emergency
+    private String emergencyContactNumber; // Phone of emergency contact (with country code)
+
+    // ========== LOCATION FIELDS (Patient Address & Geo-Coordinates) ==========
+    // Location information for appointment scheduling and distance-based search
+    
+    private String address;  // Full residential address
     @Indexed
-    private String city;
-    private Double latitude;
-    private Double longitude;
+    private String city;     // City of residence (indexed for location-based search)
+    private Double latitude;   // Latitude coordinate of residence
+    private Double longitude;  // Longitude coordinate of residence
 
+    // ========== PROFILE PICTURE (Trust & Identity) ==========
+    // Patient profile photo for trust building and identification
+    
+    private String profilePictureUrl;  // URL/path to patient's profile picture
+    
     /**
      * Returns computed age from DOB if available, otherwise falls back to stored age.
      */
@@ -68,15 +92,16 @@ public class Patient implements UserDetails {
         return age;
     }
 
-    // Soft delete
+    // ========== DATA INTEGRITY & AUDIT FIELDS ==========
+    // These fields manage record lifecycle and audit trail
+    
     @Builder.Default
-    private boolean deleted = false;
+    private boolean deleted = false;        // Soft delete flag (don't hard-delete from DB)
 
-    // Audit fields
     @CreatedDate
-    private LocalDateTime createdAt;
+    private LocalDateTime createdAt;        // When this patient record was created
     @LastModifiedDate
-    private LocalDateTime updatedAt;
+    private LocalDateTime updatedAt;        // Last modification timestamp (auto-updated by Spring Data)
 
     // --- UserDetails Implementation ---
 

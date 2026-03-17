@@ -10,7 +10,7 @@ import {
   ArrowLeft, Clock, Mail, ChevronRight, X, 
   Eye, EyeOff, HeartPulse, Pencil, Star, MessageSquare,
   Power, CalendarOff, Trash2, AlertCircle, Plus, CheckCircle, ClipboardList,
-  Building2, Upload, Save, ShieldCheck
+  Building2, Upload, Save, ShieldCheck, Bell
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -43,6 +43,10 @@ export default function ReceptionistDashboard() {
   // Doctor check-in & leave state
   const [doctorCheckIn, setDoctorCheckIn] = useState({ checkedIn: false });
   const [checkInLoading, setCheckInLoading] = useState(false);
+
+  // Notification state
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifications, setShowNotifications] = useState(false);
   const [doctorLeaves, setDoctorLeaves] = useState([]);
   const [leaveDate, setLeaveDate] = useState('');
   const [leaveReason, setLeaveReason] = useState('');
@@ -102,6 +106,14 @@ export default function ReceptionistDashboard() {
         headers: { Authorization: `Bearer ${token}` }
       });
       setAdminProfile(res.data);
+      
+      // Fetch notifications for hospital admin
+      if (res.data?.id) {
+        const notifRes = await api.get(`/api/notifications/user/${res.data.id}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        }).catch(() => ({ data: [] }));
+        setNotifications(notifRes.data.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)));
+      }
     } catch (err) {
       console.error("Failed to load profile", err);
     }
@@ -408,6 +420,32 @@ export default function ReceptionistDashboard() {
       setDoctorLeaves(prev => prev.filter(l => l.leaveDate !== date));
     } catch (err) {
       toast.error(err.response?.data || 'Failed to remove leave.');
+    }
+  };
+
+  // --- Handle Mark Notification Read ---
+  const handleMarkNotificationRead = async (notificationId) => {
+    try {
+      const token = localStorage.getItem('token');
+      await api.put(`/api/notifications/${notificationId}/read`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setNotifications(prev => prev.map(n => n.id === notificationId ? { ...n, isRead: true } : n));
+    } catch (err) {
+      console.error('Failed to mark notification as read', err);
+    }
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      await api.put('/api/notifications/read-all', {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+      toast.success('All notifications marked as read');
+    } catch (err) {
+      console.error('Failed to mark all as read', err);
     }
   };
 
@@ -829,6 +867,65 @@ export default function ReceptionistDashboard() {
   return (
     <div className="min-h-screen bg-gray-50 pl-64">
       <Sidebar />
+      {/* Header with Notification Bell */}
+      <div className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-sm">
+        <div className="px-8 py-4 flex items-center justify-between">
+          <h1 className="text-xl font-bold text-gray-900">MediChotu Hospital</h1>
+          <div className="flex items-center gap-4">
+            {/* Notification Bell */}
+            <div className="relative">
+              <button 
+                onClick={() => setShowNotifications(!showNotifications)}
+                className="relative p-2 rounded-full hover:bg-slate-100 transition-colors"
+              >
+                <Bell size={22} className="text-slate-600" />
+                {notifications.filter(n => !n.isRead).length > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold w-5 h-5 flex items-center justify-center rounded-full">
+                    {notifications.filter(n => !n.isRead).length}
+                  </span>
+                )}
+              </button>
+              {showNotifications && (
+                <div className="absolute right-0 top-12 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 max-h-96 overflow-y-auto">
+                  <div className="p-3 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white rounded-t-xl">
+                    <h3 className="font-bold text-slate-800 text-sm">Notifications</h3>
+                    <div className="flex items-center gap-2">
+                      {notifications.filter(n => !n.isRead).length > 0 && (
+                        <button onClick={handleMarkAllNotificationsRead} className="text-[10px] font-semibold text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-2 py-0.5 rounded transition-colors">
+                          Mark all read
+                        </button>
+                      )}
+                      <button onClick={() => setShowNotifications(false)} className="text-slate-400 hover:text-slate-600"><X size={16}/></button>
+                    </div>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <div className="p-6 text-center text-sm text-slate-400">No notifications</div>
+                  ) : (
+                    notifications.slice(0, 15).map(notif => (
+                      <div 
+                        key={notif.id} 
+                        onClick={() => !notif.isRead && handleMarkNotificationRead(notif.id)}
+                        className={`p-3 border-b border-slate-50 flex items-start gap-2 transition-colors ${
+                          notif.isRead ? 'opacity-60' : 'bg-blue-50/40 cursor-pointer hover:bg-blue-100/40'
+                        }`}
+                      >
+                        <div className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${notif.isRead ? 'bg-slate-300' : 'bg-blue-500 animate-pulse'}`} />
+                        <div className="flex-1 min-w-0">
+                          <p className={`text-xs ${notif.isRead ? 'text-slate-500' : 'text-slate-700 font-medium'}`}>{notif.message}</p>
+                          <p className="text-[10px] text-slate-400 mt-0.5">{notif.timestamp ? new Date(notif.timestamp).toLocaleString() : ''}</p>
+                        </div>
+                        {!notif.isRead && (
+                          <span className="flex-shrink-0 text-[9px] text-blue-500 font-bold mt-1">NEW</span>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
       <main className="p-8 max-w-7xl mx-auto">
         {selectedDoctorId ? (
             <DoctorDetailView />

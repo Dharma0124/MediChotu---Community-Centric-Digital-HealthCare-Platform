@@ -274,4 +274,54 @@ public class EmailService {
             log.error("❌ Failed to send email to: {} — {}", to, e.getMessage());
         }
     }
+
+    /**
+     * Send email verification link to user (Patient, Doctor, Receptionist).
+     * Contains a verification link with token for email confirmation.
+     */
+    @Async
+    public void sendEmailVerificationEmail(String toEmail, String userName, String verificationToken, String frontendUrl) {
+        String safeUserName = escapeHtml(userName);
+        String subject = "🔐 MediChotu — Verify Your Email Address";
+        String verificationLink = frontendUrl + "/verify-email?token=" + verificationToken;
+        String htmlBody = """
+            <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 30px; border: 1px solid #e2e8f0; border-radius: 12px;">
+                <div style="text-align: center; margin-bottom: 25px;">
+                    <h1 style="color: #f97316; margin: 0;">🤖 MediChotu</h1>
+                    <p style="color: #64748b; font-size: 14px;">Health Care Management System</p>
+                </div>
+                
+                <div style="background: #f0f9ff; border-left: 4px solid #f97316; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                    <p style="color: #334155; font-size: 16px; margin: 0;">Hello, <strong>%s</strong>! 👋</p>
+                </div>
+                
+                <p style="color: #64748b; font-size: 14px; line-height: 1.6;">
+                    Thank you for registering with MediChotu. To complete your registration and activate your account, 
+                    please verify your email address by clicking the button below:
+                </p>
+                
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="%s" style="display: inline-block; background: #f97316; color: white; padding: 14px 40px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px;">
+                        ✓ Verify Email Address
+                    </a>
+                </div>
+                
+                <p style="color: #94a3b8; font-size: 12px; line-height: 1.6;">
+                    Or copy this link into your browser:<br>
+                    <code style="background: #f1f5f9; padding: 8px; border-radius: 4px; word-break: break-all;">%s</code>
+                </p>
+                
+                <div style="border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 25px;">
+                    <p style="color: #94a3b8; font-size: 12px; margin: 0;">
+                        This verification link will expire in 24 hours. If you did not create this account, please ignore this email.
+                    </p>
+                    <p style="color: #94a3b8; font-size: 12px; margin-top: 10px;">
+                        MediChotu Team — Your Health, Our Priority
+                    </p>
+                </div>
+            </div>
+        """.formatted(safeUserName, verificationLink, verificationLink);
+        
+        sendHtmlEmail(toEmail, subject, htmlBody);
+    }
 }

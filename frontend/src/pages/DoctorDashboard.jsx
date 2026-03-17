@@ -58,8 +58,15 @@ export default function DoctorDashboard() {
 
   // Manage Clinic state (Individual Doctors Only)
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [profileModalMode, setProfileModalMode] = useState('view'); // 'view' or 'edit'
+  const [profileModalLoading, setProfileModalLoading] = useState(false);
   const [editingProfile, setEditingProfile] = useState({
-    firstName: '', lastName: '', specialty: '', contact: '', location: ''
+    // Personal & Professional
+    firstName: '', lastName: '', specialty: '', contact: '', location: '', available: false,
+    // Extended Profile
+    gender: '', dateOfBirth: '', qualifications: '', licenseNumber: '', yearsOfExperience: '',
+    bio: '', languagesSpoken: '', consultationFee: '', 
+    emergencyContactName: '', emergencyContactPhone: '', specializations: ''
   });
   const [walkInForm, setWalkInForm] = useState({
     patientPhone: '', patientEmail: '', appointmentDate: '', appointmentTime: '', symptoms: '',
@@ -413,8 +420,41 @@ export default function DoctorDashboard() {
   };
 
   // --- Update Profile ---
+  const handleOpenProfileModal = () => {
+    if (profile) {
+      setEditingProfile({
+        // Personal & Professional
+        firstName: profile.firstName || '',
+        lastName: profile.lastName || '',
+        specialty: profile.specialty || '',
+        contact: profile.contact || '',
+        location: profile.location || '',
+        available: profile.available || false,
+        // Extended Profile
+        gender: profile.gender || '',
+        dateOfBirth: profile.dateOfBirth || '',
+        qualifications: profile.qualifications || '',
+        licenseNumber: profile.licenseNumber || '',
+        yearsOfExperience: profile.yearsOfExperience || '',
+        bio: profile.bio || '',
+        languagesSpoken: profile.languagesSpoken || '',
+        consultationFee: profile.consultationFee || '',
+        emergencyContactName: profile.emergencyContactName || '',
+        emergencyContactPhone: profile.emergencyContactPhone || '',
+        specializations: profile.specializations || ''
+      });
+      setProfileModalMode('view');
+      setIsProfileModalOpen(true);
+    }
+  };
+
+  const handleEditProfileMode = () => {
+    setProfileModalMode('edit');
+  };
+
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
+    setProfileModalLoading(true);
     try {
       const token = localStorage.getItem('token');
       await api.put('/api/doctor/profile/update', editingProfile, {
@@ -422,11 +462,19 @@ export default function DoctorDashboard() {
       });
       toast.success('Profile updated!');
       setIsProfileModalOpen(false);
+      setProfileModalMode('view');
       fetchDashboardData();
     } catch (err) {
       console.error(err);
-      toast.error(err.response?.data || 'Failed to update profile.');
+      toast.error(err.response?.data?.message || err.response?.data || 'Failed to update profile.');
+    } finally {
+      setProfileModalLoading(false);
     }
+  };
+
+  const handleCloseProfileModal = () => {
+    setIsProfileModalOpen(false);
+    setProfileModalMode('view');
   };
 
   // --- Fetch My Patients ---
@@ -515,7 +563,7 @@ export default function DoctorDashboard() {
                 <span className="font-bold text-lg tracking-wider uppercase">MediChotu</span>
             </div>
             
-            <div className="flex items-center gap-3 bg-slate-800/50 p-3 rounded-xl border border-slate-700">
+            <div className="flex items-center gap-3 bg-slate-800/50 p-3 rounded-xl border border-slate-700 cursor-pointer hover:bg-slate-800/70 transition-colors" onClick={handleOpenProfileModal}>
                 <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center font-bold text-white text-xl">
                     {/* Fallback to 'D' if name is missing */}
                     {profile?.firstName ? profile.firstName[0] : 'D'}
@@ -1809,6 +1857,366 @@ export default function DoctorDashboard() {
                         <button type="submit" className="flex-1 py-2 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 shadow-lg">Update Clinic</button>
                     </div>
                 </form>
+            </div>
+        </div>
+      )}
+
+      {/* --- DOCTOR PROFILE VIEW/EDIT MODAL --- */}
+      {isProfileModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+            <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
+                {/* Modal Header */}
+                <div className="flex justify-between items-center mb-5">
+                    <h3 className="text-xl font-bold text-slate-800">
+                        {profileModalMode === 'view' ? 'Doctor Profile' : 'Edit Profile'}
+                    </h3>
+                    <button onClick={handleCloseProfileModal}><X size={20} className="text-slate-400 hover:text-red-500"/></button>
+                </div>
+
+                {/* View Mode */}
+                {profileModalMode === 'view' && profile && (
+                    <div className="space-y-4">
+                        <div className="flex items-center gap-4 p-4 bg-blue-50 rounded-lg border border-blue-100 mb-4">
+                            <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center text-white text-2xl font-bold">
+                                {profile.firstName ? profile.firstName[0] : 'D'}
+                            </div>
+                            <div>
+                                <h4 className="text-lg font-bold text-slate-800">Dr. {profile.lastName} {profile.firstName}</h4>
+                                <p className="text-sm text-slate-600">{profile.specialty || 'General Practice'}</p>
+                                <span className={`inline-block mt-1 px-2 py-0.5 text-xs font-semibold rounded-full ${profile.available ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
+                                    {profile.available ? '🟢 Available' : '⚫ Unavailable'}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Doctor Type Badge & Info */}
+                        <div className={`p-3 rounded-lg border ${profile.doctorType === 'HOSPITAL' ? 'bg-purple-50 border-purple-200' : 'bg-green-50 border-green-200'}`}>
+                            <div className="flex items-center gap-2">
+                                <Building2 size={16} className={profile.doctorType === 'HOSPITAL' ? 'text-purple-600' : 'text-green-600'} />
+                                <span className={`text-xs font-semibold ${profile.doctorType === 'HOSPITAL' ? 'text-purple-700' : 'text-green-700'}`}>
+                                    {profile.doctorType === 'HOSPITAL' ? 'Hospital Doctor' : 'Individual Doctor'}
+                                </span>
+                            </div>
+                            {profile.doctorType === 'HOSPITAL' && (
+                                <p className="text-xs text-purple-600 mt-1">Hospital assignment & schedule managed by administrator</p>
+                            )}
+                        </div>
+
+                        <div className="space-y-3 p-3 bg-slate-50 rounded-lg">
+                            <div className="flex items-start justify-between">
+                                <span className="text-sm text-slate-500 flex items-center gap-1"><Mail size={14}/> Email</span>
+                                <span className="text-sm font-medium text-slate-800 text-right">{profile.email || 'N/A'}</span>
+                            </div>
+                            <div className="flex items-start justify-between border-t pt-3">
+                                <span className="text-sm text-slate-500 flex items-center gap-1"><Phone size={14}/> Contact</span>
+                                <span className="text-sm font-medium text-slate-800 text-right">{profile.contact || 'Not provided'}</span>
+                            </div>
+                            <div className="flex items-start justify-between border-t pt-3">
+                                <span className="text-sm text-slate-500 flex items-center gap-1"><MapPin size={14}/> Location</span>
+                                <span className="text-sm font-medium text-slate-800 text-right">{profile.location || 'Not provided'}</span>
+                            </div>
+                        </div>
+
+                        {/* Extended Profile Information */}
+                        {(profile.gender || profile.qualifications || profile.yearsOfExperience || profile.licenseNumber) && (
+                            <div className="space-y-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
+                                <h4 className="text-sm font-semibold text-blue-900 mb-2">Professional Details</h4>
+                                {profile.gender && (
+                                    <div className="flex items-start justify-between text-xs">
+                                        <span className="text-blue-600">Gender:</span>
+                                        <span className="font-medium text-slate-800">{profile.gender}</span>
+                                    </div>
+                                )}
+                                {profile.dateOfBirth && (
+                                    <div className="flex items-start justify-between text-xs">
+                                        <span className="text-blue-600">DOB:</span>
+                                        <span className="font-medium text-slate-800">{profile.dateOfBirth}</span>
+                                    </div>
+                                )}
+                                {profile.qualifications && (
+                                    <div className="flex items-start justify-between text-xs">
+                                        <span className="text-blue-600">Qualifications:</span>
+                                        <span className="font-medium text-slate-800">{profile.qualifications}</span>
+                                    </div>
+                                )}
+                                {profile.licenseNumber && (
+                                    <div className="flex items-start justify-between text-xs">
+                                        <span className="text-blue-600">License:</span>
+                                        <span className="font-medium text-slate-800">{profile.licenseNumber}</span>
+                                    </div>
+                                )}
+                                {profile.yearsOfExperience && (
+                                    <div className="flex items-start justify-between text-xs">
+                                        <span className="text-blue-600">Experience:</span>
+                                        <span className="font-medium text-slate-800">{profile.yearsOfExperience} years</span>
+                                    </div>
+                                )}
+                                {profile.specializations && (
+                                    <div className="flex items-start justify-between text-xs">
+                                        <span className="text-blue-600">Specializations:</span>
+                                        <span className="font-medium text-slate-800">{profile.specializations}</span>
+                                    </div>
+                                )}
+                                {profile.languagesSpoken && (
+                                    <div className="flex items-start justify-between text-xs">
+                                        <span className="text-blue-600">Languages:</span>
+                                        <span className="font-medium text-slate-800">{profile.languagesSpoken}</span>
+                                    </div>
+                                )}
+                                {profile.consultationFee && profile.doctorType === 'INDIVIDUAL' && (
+                                    <div className="flex items-start justify-between text-xs">
+                                        <span className="text-blue-600">Consultation Fee:</span>
+                                        <span className="font-medium text-slate-800">₹{profile.consultationFee}</span>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        <button 
+                            onClick={handleEditProfileMode}
+                            className="w-full py-2.5 bg-blue-600 text-white rounded-lg font-bold text-sm hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
+                            <Pencil size={16}/> Edit Profile
+                        </button>
+                    </div>
+                )}
+
+                {/* Edit Mode */}
+                {profileModalMode === 'edit' && (
+                    <form onSubmit={handleUpdateProfile} className="space-y-4">
+                        {/* Hospital Doctor Info */}
+                        {profile?.doctorType === 'HOSPITAL' && (
+                            <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                                <p className="text-xs text-purple-700 flex items-start gap-2">
+                                    <Building2 size={14} className="flex-shrink-0 mt-0.5"/>
+                                    <span>You can edit your personal and professional details below. Hospital assignments are managed by your administrator.</span>
+                                </p>
+                            </div>
+                        )}
+                        
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">First Name</label>
+                                <input 
+                                    type="text" 
+                                    value={editingProfile.firstName}
+                                    onChange={(e) => setEditingProfile({...editingProfile, firstName: e.target.value})}
+                                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Last Name</label>
+                                <input 
+                                    type="text" 
+                                    value={editingProfile.lastName}
+                                    onChange={(e) => setEditingProfile({...editingProfile, lastName: e.target.value})}
+                                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Specialty</label>
+                            <select 
+                                value={editingProfile.specialty}
+                                onChange={(e) => setEditingProfile({...editingProfile, specialty: e.target.value})}
+                                className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                                <option value="">Select Specialty</option>
+                                {['Cardiology','Dermatology','General Practice','Neurology','Orthopedics','Pediatrics','Psychiatry','Radiology','Surgery','Oncology','Gynecology','ENT','Ophthalmology','Urology','Endocrinology'].map(s => (
+                                    <option key={s} value={s}>{s}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Contact Number</label>
+                                <input 
+                                    type="text" 
+                                    value={editingProfile.contact}
+                                    onChange={(e) => setEditingProfile({...editingProfile, contact: e.target.value})}
+                                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Location</label>
+                                <input 
+                                    type="text" 
+                                    value={editingProfile.location}
+                                    onChange={(e) => setEditingProfile({...editingProfile, location: e.target.value})}
+                                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Extended Professional Profile */}
+                        <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
+                            <h4 className="text-sm font-semibold text-blue-900 mb-3">Professional Details</h4>
+                            
+                            <div className="grid grid-cols-2 gap-3 mb-3">
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">Gender</label>
+                                    <select 
+                                        value={editingProfile.gender}
+                                        onChange={(e) => setEditingProfile({...editingProfile, gender: e.target.value})}
+                                        className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                                        <option value="">Select Gender</option>
+                                        <option value="MALE">Male</option>
+                                        <option value="FEMALE">Female</option>
+                                        <option value="OTHER">Other</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">Date of Birth</label>
+                                    <input 
+                                        type="date" 
+                                        value={editingProfile.dateOfBirth}
+                                        onChange={(e) => setEditingProfile({...editingProfile, dateOfBirth: e.target.value})}
+                                        className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3 mb-3">
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">Qualifications (e.g., MBBS, MD)</label>
+                                    <input 
+                                        type="text" 
+                                        placeholder="MBBS, MD, DM"
+                                        value={editingProfile.qualifications}
+                                        onChange={(e) => setEditingProfile({...editingProfile, qualifications: e.target.value})}
+                                        className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">License Number</label>
+                                    <input 
+                                        type="text" 
+                                        placeholder="Medical registration number"
+                                        value={editingProfile.licenseNumber}
+                                        onChange={(e) => setEditingProfile({...editingProfile, licenseNumber: e.target.value})}
+                                        className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3 mb-3">
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">Years of Experience</label>
+                                    <input 
+                                        type="number" 
+                                        min="0"
+                                        value={editingProfile.yearsOfExperience}
+                                        onChange={(e) => setEditingProfile({...editingProfile, yearsOfExperience: e.target.value})}
+                                        className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">Languages Spoken</label>
+                                    <input 
+                                        type="text" 
+                                        placeholder="English, Hindi, Marathi"
+                                        value={editingProfile.languagesSpoken}
+                                        onChange={(e) => setEditingProfile({...editingProfile, languagesSpoken: e.target.value})}
+                                        className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">Specializations (Sub-specialties)</label>
+                                <textarea 
+                                    placeholder="e.g., Cardiac Surgery, Preventive Care"
+                                    value={editingProfile.specializations}
+                                    onChange={(e) => setEditingProfile({...editingProfile, specializations: e.target.value})}
+                                    className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm resize-none"
+                                    rows="2"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">Professional Bio</label>
+                                <textarea 
+                                    placeholder="Brief professional bio or description"
+                                    value={editingProfile.bio}
+                                    onChange={(e) => setEditingProfile({...editingProfile, bio: e.target.value})}
+                                    className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm resize-none"
+                                    rows="2"
+                                />
+                            </div>
+
+                            {/* Individual Doctor Only: Consultation Fee */}
+                            {profile?.doctorType === 'INDIVIDUAL' && (
+                                <div className="mt-3 pt-3 border-t border-blue-200">
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">Consultation Fee (₹)</label>
+                                    <input 
+                                        type="number" 
+                                        min="0"
+                                        step="100"
+                                        placeholder="500"
+                                        value={editingProfile.consultationFee}
+                                        onChange={(e) => setEditingProfile({...editingProfile, consultationFee: e.target.value})}
+                                        className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                    />
+                                </div>
+                            )}
+
+                            {/* Emergency Contact */}
+                            <div className="mt-3 pt-3 border-t border-blue-200 grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">Emergency Contact Name</label>
+                                    <input 
+                                        type="text" 
+                                        placeholder="Name"
+                                        value={editingProfile.emergencyContactName}
+                                        onChange={(e) => setEditingProfile({...editingProfile, emergencyContactName: e.target.value})}
+                                        className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">Emergency Contact Phone</label>
+                                    <input 
+                                        type="tel" 
+                                        placeholder="Phone number"
+                                        value={editingProfile.emergencyContactPhone}
+                                        onChange={(e) => setEditingProfile({...editingProfile, emergencyContactPhone: e.target.value})}
+                                        className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border">
+                            <input 
+                                type="checkbox" 
+                                id="availableToggle"
+                                checked={editingProfile.available}
+                                onChange={(e) => setEditingProfile({...editingProfile, available: e.target.checked})}
+                                className="w-4 h-4 text-blue-600 rounded cursor-pointer"
+                            />
+                            <label htmlFor="availableToggle" className="text-sm font-medium text-slate-700 cursor-pointer flex-1">
+                                Currently Available
+                            </label>
+                            <span className={`text-xs font-semibold ${editingProfile.available ? 'text-green-600' : 'text-slate-400'}`}>
+                                {editingProfile.available ? '🟢' : '⚫'}
+                            </span>
+                        </div>
+
+                        <div className="flex gap-3 pt-4 border-t">
+                            <button 
+                                type="button"
+                                onClick={() => setProfileModalMode('view')}
+                                className="flex-1 py-2.5 border border-slate-200 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                                Cancel
+                            </button>
+                            <button 
+                                type="submit"
+                                disabled={profileModalLoading}
+                                className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 disabled:opacity-50 transition-colors">
+                                {profileModalLoading ? 'Saving...' : 'Save Changes'}
+                            </button>
+                        </div>
+                    </form>
+                )}
             </div>
         </div>
       )}

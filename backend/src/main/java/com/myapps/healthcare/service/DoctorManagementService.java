@@ -33,13 +33,14 @@ public class DoctorManagementService {
     private final DoctorLeaveRepository leaveRepository;
     private final AppointmentRepository appointmentRepository;
     private final PatientRepository patientRepository;
+    private final ReceptionistRepository receptionistRepository;
     private final NotificationService notificationService;
     private final SlotService slotService;
     private final PasswordEncoder passwordEncoder;
 
     // ==================== CHECK-IN / CHECK-OUT ====================
 
-    public Map<String, Object> checkIn(Doctor doctor) {
+    public Map<String, Object> checkIn(Doctor doctor, String receptionistId) {
         if (doctor.isCheckedIn()) {
             throw new InvalidOperationException("Already checked in.");
         }
@@ -54,6 +55,13 @@ public class DoctorManagementService {
         });
 
         doctorRepository.save(doctor);
+        
+        // Notify receptionist of check-in
+        if (receptionistId != null) {
+            notificationService.notify(receptionistId,
+                    "Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + " checked IN at " + 
+                    doctor.getCheckedInAt().toLocalTime() + " — now available in clinic.");
+        }
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("message", "Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + " checked in.");
@@ -63,7 +71,7 @@ public class DoctorManagementService {
         return response;
     }
 
-    public Map<String, Object> checkOut(Doctor doctor) {
+    public Map<String, Object> checkOut(Doctor doctor, String receptionistId) {
         if (!doctor.isCheckedIn()) {
             throw new InvalidOperationException("Not currently checked in.");
         }
@@ -71,6 +79,12 @@ public class DoctorManagementService {
         doctor.setCheckedInAt(null);
         doctor.setAutoOfflineTime(null);
         doctorRepository.save(doctor);
+        
+        // Notify receptionist of check-out
+        if (receptionistId != null) {
+            notificationService.notify(receptionistId,
+                    "Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + " checked OUT — no longer available.");
+        }
 
         return Map.of(
                 "message", "Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + " checked out.",
@@ -120,7 +134,75 @@ public class DoctorManagementService {
                 .build();
         leaveRepository.save(leave);
 
-        cancelAppointmentsForLeave(doctor, leaveDate);
+        cancelAppointmentsForLeave(doctor, leaveDate, null);
+        return leave;
+    }
+    
+    @Transactional
+    public DoctorLeave addLeaveWithNotification(Doctor doctor, LocalDate leaveDate, String reason, String receptionistId) {
+        if (leaveDate.isBefore(LocalDate.now())) {
+            throw new InvalidOperationException("Cannot add leave for past dates.");
+        }
+        if (leaveRepository.existsByDoctorIdAndLeaveDate(doctor.getId(), leaveDate)) {
+            throw new InvalidOperationException("Leave already exists for this date.");
+        }
+
+        DoctorLeave leave = DoctorLeave.builder()
+                .doctorId(doctor.getId())
+                .leaveDate(leaveDate)
+                .reason(reason)
+                .build();
+        leaveRepository.save(leave);
+
+        cancelAppointmentsForLeave(doctor, leaveDate, receptionistId);
+        
+        // Notify receptionist of leave added
+        if (receptionistId != null) {
+            String reasonMsg = reason != null && !reason.isBlank() ? " (Reason: " + reason + ")" : "";
+            notificationService.notify(receptionistId,
+                    "Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + " marked on leave for " + 
+                    leaveDate + reasonMsg + " — availability removed.");
+        }
+        
+        return leave;
+    }
+
+    /**
+     * Add leave and notify ALL hospital receptionists (for doctor self-service).
+     * If doctor is part of a hospital, all receptionists managing that hospital are notified.
+     * If doctor is independent, no receptionist notification (cannot notify whom).
+     */
+    @Transactional
+    public DoctorLeave addLeaveNotifyingReceptionists(Doctor doctor, LocalDate leaveDate, String reason) {
+        if (leaveDate.isBefore(LocalDate.now())) {
+            throw new InvalidOperationException("Cannot add leave for past dates.");
+        }
+        if (leaveRepository.existsByDoctorIdAndLeaveDate(doctor.getId(), leaveDate)) {
+            throw new InvalidOperationException("Leave already exists for this date.");
+        }
+
+        DoctorLeave leave = DoctorLeave.builder()
+                .doctorId(doctor.getId())
+                .leaveDate(leaveDate)
+                .reason(reason)
+                .build();
+        leaveRepository.save(leave);
+
+        // Cancel appointments and notify affected patients
+        cancelAppointmentsForLeave(doctor, leaveDate, null);
+        
+        // If doctor is in a hospital, notify all hospital receptionists
+        if (doctor.getHospitalId() != null && !doctor.getHospitalId().isBlank()) {
+            List<Receptionist> receptionists = receptionistRepository.findByHospitalId(doctor.getHospitalId());
+            String reasonMsg = reason != null && !reason.isBlank() ? " (Reason: " + reason + ")" : "";
+            
+            for (Receptionist receptionist : receptionists) {
+                notificationService.notify(receptionist.getId(),
+                        "Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + " marked on leave for " + 
+                        leaveDate + reasonMsg + " — availability removed.");
+            }
+        }
+        
         return leave;
     }
 
@@ -134,14 +216,17 @@ public class DoctorManagementService {
      * Issue #10: was duplicated in DoctorController + HospitalController.
      */
     @Transactional
-    public void cancelAppointmentsForLeave(Doctor doctor, LocalDate leaveDate) {
+    public void cancelAppointmentsForLeave(Doctor doctor, LocalDate leaveDate, String receptionistId) {
         List<Appointment> appointments = appointmentRepository
                 .findByDoctorIdAndAppointmentDate(doctor.getId(), leaveDate);
+        
+        int cancelledCount = 0;
 
         for (Appointment apt : appointments) {
             if (apt.getStatus() == AppointmentStatus.PENDING || apt.getStatus() == AppointmentStatus.CONFIRMED) {
                 apt.setStatus(AppointmentStatus.CANCELLED);
                 appointmentRepository.save(apt);
+                cancelledCount++;
 
                 String bookingRef = apt.getBookingId() != null ? " (" + apt.getBookingId() + ")" : "";
                 notificationService.notify(apt.getPatientId(),
@@ -149,6 +234,13 @@ public class DoctorManagementService {
                                 " with Dr. " + doctor.getFirstName() + " " + doctor.getLastName() +
                                 " on " + leaveDate + " has been cancelled (doctor on leave). Please reschedule.");
             }
+        }
+        
+        // Notify receptionist of leave cancellation summary
+        if (receptionistId != null && cancelledCount > 0) {
+            notificationService.notify(receptionistId,
+                    cancelledCount + " appointment(s) auto-cancelled for Dr. " + doctor.getFirstName() + " " +
+                    doctor.getLastName() + " on " + leaveDate + ". All patients notified.");
         }
     }
 
@@ -158,7 +250,7 @@ public class DoctorManagementService {
     public Appointment bookWalkIn(Doctor doctor, String patientPhone, String patientEmail,
                                    LocalDate appointmentDate, String appointmentTime,
                                    String symptoms, String allergies,
-                                   String preExistingConditions, VisitPriority visitPriority) {
+                                   String preExistingConditions, VisitPriority visitPriority, String receptionistId) {
         Patient patient = resolvePatient(patientPhone, patientEmail);
         if (patient == null) {
             throw new ResourceNotFoundException("Patient not found. Register them first using quick-register.");
@@ -167,6 +259,12 @@ public class DoctorManagementService {
         SlotService.SlotValidationResult validation = slotService.validateSlot(
                 doctor.getId(), appointmentDate, appointmentTime, BookingSource.WALK_IN);
         if (!validation.isValid()) {
+            // Notify receptionist of booking failure
+            if (receptionistId != null) {
+                notificationService.notify(receptionistId,
+                        "❌ Walk-in booking failed for Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + 
+                        " on " + appointmentDate + " at " + appointmentTime + ": " + validation.getError());
+            }
             throw new InvalidOperationException(validation.getError());
         }
 
@@ -188,10 +286,25 @@ public class DoctorManagementService {
 
         Appointment saved = appointmentRepository.save(appointment);
 
+        // Notify doctor of walk-in appointment (CONFIRMED immediately)
+        notificationService.notify(doctor.getId(),
+                "Walk-in appointment (" + saved.getBookingId() + ") confirmed for " + patient.getFirstName() + " " + 
+                patient.getLastName() + " on " + appointmentDate + " at " + appointmentTime +
+                (visitPriority != null && visitPriority != VisitPriority.NORMAL ? " — Priority: " + visitPriority : ""));
+        
+        // Notify patient of walk-in appointment
         notificationService.notify(patient.getId(),
                 "Walk-in appointment (" + saved.getBookingId() + ") booked with Dr. " +
                         doctor.getFirstName() + " " + doctor.getLastName() +
                         " on " + appointmentDate + " at " + appointmentTime);
+        
+        // Notify receptionist of walk-in booking
+        if (receptionistId != null) {
+            notificationService.notify(receptionistId,
+                    "Walk-in appointment (" + saved.getBookingId() + ") created for " + patient.getFirstName() + " " +
+                    patient.getLastName() + " with Dr. " + doctor.getFirstName() + " " + doctor.getLastName() +
+                    " on " + appointmentDate + " at " + appointmentTime);
+        }
 
         return saved;
     }
@@ -229,7 +342,7 @@ public class DoctorManagementService {
     }
 
     public Patient quickRegister(String firstName, String lastName, String phone,
-                                  String email, String gender, int age) {
+                                  String email, String gender, int age, String receptionistId) {
         if (phone == null || phone.isBlank()) {
             throw new InvalidOperationException("Phone number is required.");
         }
@@ -250,6 +363,31 @@ public class DoctorManagementService {
             patient.setEmail(email);
         }
         patient.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
-        return patientRepository.save(patient);
+        Patient saved = patientRepository.save(patient);
+        
+        // Notify receptionist of quick-registration
+        if (receptionistId != null) {
+            notificationService.notify(receptionistId,
+                    "New patient registered: " + firstName + " " + (lastName != null ? lastName : "") + 
+                    " (ID: " + saved.getId() + ") — ready to book appointments.");
+        }
+        
+        return saved;
+    }
+
+    // ==================== PROFILE NOTIFICATIONS ====================
+
+    public void notifyReceptionistsOfProfileChange(Doctor doctor) {
+        // If doctor is managed by a hospital (has hospitalId), notify all receptionists for that hospital
+        if (doctor.getHospitalId() != null && !doctor.getHospitalId().isBlank()) {
+            List<Receptionist> receptionists = receptionistRepository.findByHospitalId(doctor.getHospitalId());
+            
+            for (Receptionist receptionist : receptionists) {
+                notificationService.notify(receptionist.getId(),
+                        "Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + 
+                        " updated their profile — specialty: " + 
+                        (doctor.getSpecialty() != null ? doctor.getSpecialty() : "updated") + ".");
+            }
+        }
     }
 }

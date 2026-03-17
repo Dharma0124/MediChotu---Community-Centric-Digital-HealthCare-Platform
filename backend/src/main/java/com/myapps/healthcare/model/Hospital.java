@@ -20,44 +20,54 @@ import java.util.List;
 @Document(collection = "hospitals")
 public class Hospital {
     @Id
-    private String id;
+    private String id;  // Unique MongoDB ObjectId - used for all queries and storage
 
+    // ========== HOSPITAL IDENTIFICATION ==========
+    // Core hospital identification fields
+    
     @Indexed(unique = true)
-    private String name;
-
-    private String address;
-
-    @Indexed
-    private String city;
+    private String name;      // Hospital name (unique across system)
     
-    private String contactNumber;
-
+    private String address;   // Full address of hospital
+    
     @Indexed
-    private String state;
-    private String hospitalType;      // Government, Private, Trust, Clinic
-    private Integer totalBeds;
-    private boolean emergencyServices;
-    private String ownerEmail;         // Registering admin's email
-    private String registrationDocument; // URL/path to uploaded license/certificate
-    private Boolean documentVerified;    // Admin verification flag
-
+    private String city;      // City where hospital is located (indexed for search)
+    
+    private String contactNumber;  // Hospital contact phone number
+    @Indexed
+    private String state;          // State/Province
+    private String hospitalType;   // Hospital type: Government, Private, Trust, Clinic
+    private Integer totalBeds;     // Number of beds in hospital
+    private boolean emergencyServices;  // Whether 24/7 emergency services available
+    
+    // ========== REGISTRATION & ADMIN INFORMATION ==========
+    // Who registered the hospital and admin access controls
+    
+    private String ownerEmail;     // Email of person who registered hospital
+    private String registrationDocument;  // URL/path to license/certificate
+    private Boolean documentVerified;     // Whether registration document was verified by admin
+    
+    // ========== LOCATION & SEARCH ==========
     // Geo-coordinates for distance-based search
-    private Double latitude;
-    private Double longitude;
+    
+    private Double latitude;   // Latitude coordinate of hospital
+    private Double longitude;  // Longitude coordinate of hospital
     
     @Builder.Default
-    private List<String> adminEmails = new ArrayList<>(); 
+    private List<String> adminEmails = new ArrayList<>();  // List of admin/receptionist emails managing this hospital
 
-    // --- Verification Workflow ---
+    // ========== VERIFICATION & APPROVAL WORKFLOW ==========
+    // Hospital verification flow: PENDING → APPROVED/REJECTED → VERIFIED
+    
     @Indexed
     @Builder.Default
-    private VerificationStatus verificationStatus = VerificationStatus.PENDING;
+    private VerificationStatus verificationStatus = VerificationStatus.PENDING;  // Current verification status
     
-    private String verificationNote;   // Admin's note (e.g., reason for rejection)
-    private LocalDateTime verifiedAt;  // When admin verified/rejected
-    private String verifiedBy;         // Admin email who verified
-
-    // Legacy field — kept for backward compat, derived from verificationStatus
+    private String verificationNote;   // Admin's note (e.g., reason for rejection or approval)
+    private LocalDateTime verifiedAt;  // Timestamp when approved/rejected
+    private String verifiedBy;         // Admin email who approved/rejected
+    
+    // Legacy field for backward compatibility (derived from verificationStatus)
     @Deprecated
     private boolean verified;
     
@@ -68,9 +78,11 @@ public class Hospital {
         return verificationStatus == VerificationStatus.VERIFIED;
     }
 
-    // Audit fields
+    // ========== DATA INTEGRITY & AUDIT FIELDS ==========
+    // Audit trail and record lifecycle management
+    
     @CreatedDate
-    private LocalDateTime createdAt;
+    private LocalDateTime createdAt;        // When hospital record was created
     @LastModifiedDate
-    private LocalDateTime updatedAt;
+    private LocalDateTime updatedAt;        // Last modification timestamp (auto-updated)
 }

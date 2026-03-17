@@ -330,8 +330,8 @@ export default function RegisterPage() {
               {role === 'patient' && (
                  <>
                  <div className="flex gap-3">
-                    <input type="number" name="age" required value={formData.age} onChange={handleChange}
-                      placeholder="Age"
+                    <input type="number" name="age" value={formData.age} onChange={handleChange}
+                      placeholder="Age (optional)"
                       className="w-1/2 px-4 py-3 bg-black/20 border border-white/10 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                     <select name="gender" value={formData.gender} onChange={handleChange}
@@ -342,10 +342,10 @@ export default function RegisterPage() {
                  </div>
                  <div className="relative">
                     <Calendar className="absolute left-3 top-3.5 text-gray-400" size={18} />
-                    <input type="date" name="dateOfBirth" value={formData.dateOfBirth} onChange={handleChange}
+                    <input type="date" name="dateOfBirth" required value={formData.dateOfBirth} onChange={handleChange}
                       max={new Date().toISOString().split('T')[0]}
                       className="w-full pl-10 pr-4 py-3 bg-black/20 border border-white/10 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                      title="Date of Birth (optional)"
+                      title="Date of Birth"
                     />
                  </div>
                  {/* Address & City */}

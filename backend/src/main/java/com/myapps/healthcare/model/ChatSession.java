@@ -34,10 +34,13 @@ public class ChatSession {
 
     private SessionStatus status;
 
+    private String title;  // Auto-generated title (e.g., "Consultation - Diabetes") for chat history
+
     private LocalDateTime createdAt;
 
-    @Indexed(expireAfter = "30m")
-    private LocalDateTime lastActivityAt;
+    @Indexed
+    @Builder.Default
+    private LocalDateTime lastActivityAt = LocalDateTime.now();  // Track activity without auto-expiring (disabled TTL)
 
     public enum SessionStatus { ACTIVE, CLOSED }
 

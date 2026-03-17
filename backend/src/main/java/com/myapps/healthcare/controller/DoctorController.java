@@ -62,16 +62,45 @@ public class DoctorController {
     @PutMapping("/profile/update")
     public ResponseEntity<?> updateProfile(@Valid @RequestBody ProfileUpdateRequest request) {
         Doctor me = getLoggedInDoctor();
-        if (me.getDoctorType() != DoctorType.INDIVIDUAL) {
-            return ResponseEntity.badRequest().body("Hospital doctors must contact their admin to update profile.");
+        
+        // Allow both INDIVIDUAL and HOSPITAL doctors to edit their personal/professional profile
+        // Admin-only fields (hospitalId, doctorType, managedBy, email, password) cannot be changed here
+        
+        boolean profileChanged = false;
+        
+        // Personal & Professional Details (All doctors can edit)
+        if (request.getFirstName() != null) { me.setFirstName(request.getFirstName()); profileChanged = true; }
+        if (request.getLastName() != null) { me.setLastName(request.getLastName()); profileChanged = true; }
+        if (request.getSpecialty() != null) { me.setSpecialty(request.getSpecialty()); profileChanged = true; }
+        if (request.getSpecializations() != null) { me.setSpecializations(request.getSpecializations()); profileChanged = true; }
+        if (request.getContact() != null) { me.setContact(request.getContact()); profileChanged = true; }
+        if (request.getLocation() != null) { me.setLocation(request.getLocation()); profileChanged = true; }
+        if (request.getAvailable() != null) { me.setAvailable(request.getAvailable()); profileChanged = true; }
+        if (request.getLatitude() != null) { me.setLatitude(request.getLatitude()); profileChanged = true; }
+        if (request.getLongitude() != null) { me.setLongitude(request.getLongitude()); profileChanged = true; }
+        
+        // Extended Profile Fields (Doctor-Editable)
+        if (request.getGender() != null) { me.setGender(request.getGender()); profileChanged = true; }
+        if (request.getDateOfBirth() != null) { me.setDateOfBirth(request.getDateOfBirth()); profileChanged = true; }
+        if (request.getQualifications() != null) { me.setQualifications(request.getQualifications()); profileChanged = true; }
+        if (request.getLicenseNumber() != null) { me.setLicenseNumber(request.getLicenseNumber()); profileChanged = true; }
+        if (request.getYearsOfExperience() != null) { me.setYearsOfExperience(request.getYearsOfExperience()); profileChanged = true; }
+        if (request.getBio() != null) { me.setBio(request.getBio()); profileChanged = true; }
+        if (request.getLanguagesSpoken() != null) { me.setLanguagesSpoken(request.getLanguagesSpoken()); profileChanged = true; }
+        if (request.getConsultationFee() != null && me.getDoctorType() == DoctorType.INDIVIDUAL) { 
+            me.setConsultationFee(request.getConsultationFee()); 
+            profileChanged = true; 
         }
-        if (request.getFirstName() != null) me.setFirstName(request.getFirstName());
-        if (request.getLastName() != null) me.setLastName(request.getLastName());
-        if (request.getSpecialty() != null) me.setSpecialty(request.getSpecialty());
-        if (request.getContact() != null) me.setContact(request.getContact());
-        if (request.getLocation() != null) me.setLocation(request.getLocation());
-        if (request.getAvailable() != null) me.setAvailable(request.getAvailable());
+        if (request.getEmergencyContactName() != null) { me.setEmergencyContactName(request.getEmergencyContactName()); profileChanged = true; }
+        if (request.getEmergencyContactPhone() != null) { me.setEmergencyContactPhone(request.getEmergencyContactPhone()); profileChanged = true; }
+        
         doctorRepository.save(me);
+        
+        // Notify receptionists of profile changes
+        if (profileChanged) {
+            doctorManagementService.notifyReceptionistsOfProfileChange(me);
+        }
+        
         return ResponseEntity.ok(me);
     }
 
@@ -80,13 +109,13 @@ public class DoctorController {
     @PostMapping("/check-in")
     public ResponseEntity<?> checkIn() {
         Doctor me = getLoggedInDoctor();
-        return ResponseEntity.ok(doctorManagementService.checkIn(me));
+        return ResponseEntity.ok(doctorManagementService.checkIn(me, null));
     }
 
     @PostMapping("/check-out")
     public ResponseEntity<?> checkOut() {
         Doctor me = getLoggedInDoctor();
-        return ResponseEntity.ok(doctorManagementService.checkOut(me));
+        return ResponseEntity.ok(doctorManagementService.checkOut(me, null));
     }
 
     @GetMapping("/check-in/status")
@@ -131,7 +160,7 @@ public class DoctorController {
     @PostMapping("/leave")
     public ResponseEntity<?> addLeave(@RequestBody LeaveRequest request) {
         Doctor me = getLoggedInDoctor();
-        DoctorLeave leave = doctorManagementService.addLeave(me, request.getLeaveDate(), request.getReason());
+        DoctorLeave leave = doctorManagementService.addLeaveNotifyingReceptionists(me, request.getLeaveDate(), request.getReason());
         return ResponseEntity.ok(Map.of(
                 "message", "Leave added for " + request.getLeaveDate() + ". Affected appointments have been cancelled and patients notified.",
                 "leave", leave
@@ -192,7 +221,7 @@ public class DoctorController {
                 request.getPatientPhone(), request.getPatientEmail(),
                 request.getAppointmentDate(), request.getAppointmentTime(),
                 request.getSymptoms(), request.getAllergies(),
-                request.getPreExistingConditions(), request.getVisitPriority());
+                request.getPreExistingConditions(), request.getVisitPriority(), null);
 
         return ResponseEntity.ok(saved);
     }
@@ -301,7 +330,7 @@ public class DoctorController {
         Patient saved = doctorManagementService.quickRegister(
                 request.getFirstName(), request.getLastName(),
                 request.getPhone(), request.getEmail(),
-                request.getGender(), request.getAge());
+                request.getGender(), request.getAge(), null);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", saved.getId());
@@ -381,14 +410,28 @@ public class DoctorController {
     }
 
     @Data static class ProfileUpdateRequest {
+        // Personal & Professional Details (All doctors can edit)
         @jakarta.validation.constraints.Size(max = 100) private String firstName;
         @jakarta.validation.constraints.Size(max = 100) private String lastName;
         @jakarta.validation.constraints.Size(max = 100) private String specialty;
+        @jakarta.validation.constraints.Size(max = 500) private String specializations; // Sub-specialties
         @jakarta.validation.constraints.Size(max = 15) private String contact;
         @jakarta.validation.constraints.Size(max = 200) private String location;
         private Boolean available;
         private Double latitude;
         private Double longitude;
+        
+        // Extended Profile Fields
+        @jakarta.validation.constraints.Size(max = 20) private String gender; // MALE, FEMALE, OTHER
+        @jakarta.validation.constraints.Size(max = 10) private String dateOfBirth; // YYYY-MM-DD
+        @jakarta.validation.constraints.Size(max = 500) private String qualifications; // MBBS, MD, DM (comma-separated)
+        @jakarta.validation.constraints.Size(max = 50) private String licenseNumber; // Medical license/registration
+        private Integer yearsOfExperience;
+        @jakarta.validation.constraints.Size(max = 1000) private String bio; // Professional bio
+        @jakarta.validation.constraints.Size(max = 200) private String languagesSpoken; // Languages (comma-separated)
+        private Double consultationFee; // For INDIVIDUAL doctors only
+        @jakarta.validation.constraints.Size(max = 100) private String emergencyContactName;
+        @jakarta.validation.constraints.Size(max = 15) private String emergencyContactPhone;
     }
 
     @Data static class WalkInBookingRequest {

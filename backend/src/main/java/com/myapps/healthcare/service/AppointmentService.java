@@ -7,6 +7,7 @@ import com.myapps.healthcare.model.*;
 import com.myapps.healthcare.repository.AppointmentRepository;
 import com.myapps.healthcare.repository.DoctorRepository;
 import com.myapps.healthcare.repository.PatientRepository;
+import com.myapps.healthcare.repository.ReceptionistRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -32,6 +33,7 @@ public class AppointmentService {
     private final AppointmentRepository appointmentRepository;
     private final DoctorRepository doctorRepository;
     private final PatientRepository patientRepository;
+    private final ReceptionistRepository receptionistRepository;
     private final NotificationService notificationService;
     private final SlotService slotService;
     private final EmailService emailService;
@@ -115,6 +117,19 @@ public class AppointmentService {
                 "Appointment cancelled for " + appointment.getPatientName() +
                         " on " + appointment.getAppointmentDate() + " at " +
                         appointment.getAppointmentTime() + "." + bookingRef);
+        
+        // Notify receptionists if doctor is hospital-based
+        doctorRepository.findById(appointment.getDoctorId()).ifPresent(doctor -> {
+            if (doctor.getHospitalId() != null) {
+                var receptionists = receptionistRepository.findByHospitalId(doctor.getHospitalId());
+                for (Receptionist receptionist : receptionists) {
+                    notificationService.notify(receptionist.getId(),
+                            "Appointment cancelled: " + appointment.getPatientName() + " with Dr. " + 
+                            appointment.getDoctorName() + " on " + appointment.getAppointmentDate() + 
+                            " at " + appointment.getAppointmentTime() + bookingRef);
+                }
+            }
+        });
 
         return updated;
     }
@@ -178,6 +193,19 @@ public class AppointmentService {
                 "Appointment rescheduled by " + oldAppointment.getPatientName() +
                         " from " + oldAppointment.getAppointmentDate() + " " + oldAppointment.getAppointmentTime() +
                         " to " + newDate + " " + newTime + ". Booking: " + newBookingId);
+        
+        // Notify receptionists if doctor is hospital-based
+        doctorRepository.findById(oldAppointment.getDoctorId()).ifPresent(doctor -> {
+            if (doctor.getHospitalId() != null) {
+                var receptionists = receptionistRepository.findByHospitalId(doctor.getHospitalId());
+                for (Receptionist receptionist : receptionists) {
+                    notificationService.notify(receptionist.getId(),
+                            "Appointment rescheduled: " + oldAppointment.getPatientName() + " with Dr. " + 
+                            oldAppointment.getDoctorName() + " from " + oldAppointment.getAppointmentDate() + 
+                            " " + oldAppointment.getAppointmentTime() + " to " + newDate + " " + newTime);
+                }
+            }
+        });
 
         return saved;
     }

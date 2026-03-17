@@ -145,12 +145,34 @@ public class HospitalController {
             return ResponseEntity.status(403).body("Access Denied: You don't manage this doctor.");
         }
 
+        // Admin can update hospital-specific fields and basic profile info
+        // Note: Doctor can also update these via their own endpoint with different permissions
+        
         if (request.getFirstName() != null) doctor.setFirstName(request.getFirstName());
         if (request.getLastName() != null) doctor.setLastName(request.getLastName());
         if (request.getSpecialty() != null) doctor.setSpecialty(request.getSpecialty());
+        if (request.getSpecializations() != null) doctor.setSpecializations(request.getSpecializations());
         if (request.getContact() != null) doctor.setContact(request.getContact());
         if (request.getLocation() != null) doctor.setLocation(request.getLocation());
         if (request.getAvailable() != null) doctor.setAvailable(request.getAvailable());
+        
+        // Admin-only: Hospital assignment fields
+        if (request.getHospitalId() != null) doctor.setHospitalId(request.getHospitalId());
+        if (request.getManagedBy() != null) doctor.setManagedBy(request.getManagedBy());
+        
+        // Extended Profile (Admin can also update)
+        if (request.getGender() != null) doctor.setGender(request.getGender());
+        if (request.getDateOfBirth() != null) doctor.setDateOfBirth(request.getDateOfBirth());
+        if (request.getQualifications() != null) doctor.setQualifications(request.getQualifications());
+        if (request.getLicenseNumber() != null) doctor.setLicenseNumber(request.getLicenseNumber());
+        if (request.getYearsOfExperience() != null) doctor.setYearsOfExperience(request.getYearsOfExperience());
+        if (request.getBio() != null) doctor.setBio(request.getBio());
+        if (request.getLanguagesSpoken() != null) doctor.setLanguagesSpoken(request.getLanguagesSpoken());
+        if (request.getConsultationFee() != null && doctor.getDoctorType() == DoctorType.INDIVIDUAL) {
+            doctor.setConsultationFee(request.getConsultationFee());
+        }
+        if (request.getEmergencyContactName() != null) doctor.setEmergencyContactName(request.getEmergencyContactName());
+        if (request.getEmergencyContactPhone() != null) doctor.setEmergencyContactPhone(request.getEmergencyContactPhone());
 
         doctorRepository.save(doctor);
         return ResponseEntity.ok(doctor);
@@ -162,14 +184,14 @@ public class HospitalController {
     public ResponseEntity<?> checkInDoctor(@PathVariable String id) {
         Receptionist admin = getLoggedInReceptionist();
         Doctor doctor = getVerifiedDoctor(id, admin);
-        return ResponseEntity.ok(doctorManagementService.checkIn(doctor));
+        return ResponseEntity.ok(doctorManagementService.checkIn(doctor, admin.getId()));
     }
 
     @PostMapping("/doctors/{id}/check-out")
     public ResponseEntity<?> checkOutDoctor(@PathVariable String id) {
         Receptionist admin = getLoggedInReceptionist();
         Doctor doctor = getVerifiedDoctor(id, admin);
-        return ResponseEntity.ok(doctorManagementService.checkOut(doctor));
+        return ResponseEntity.ok(doctorManagementService.checkOut(doctor, admin.getId()));
     }
 
     // ==================== SCHEDULE ====================
@@ -213,7 +235,7 @@ public class HospitalController {
         Receptionist admin = getLoggedInReceptionist();
         Doctor doctor = getVerifiedDoctor(id, admin);
 
-        DoctorLeave leave = doctorManagementService.addLeave(doctor, request.getLeaveDate(), request.getReason());
+        DoctorLeave leave = doctorManagementService.addLeaveWithNotification(doctor, request.getLeaveDate(), request.getReason(), admin.getId());
         return ResponseEntity.ok(Map.of(
                 "message", "Leave added for Dr. " + doctor.getFirstName() + " on " + request.getLeaveDate(),
                 "leave", leave
@@ -256,12 +278,12 @@ public class HospitalController {
      */
     @PostMapping("/patients/quick-register")
     public ResponseEntity<?> quickRegisterPatient(@RequestBody QuickRegisterRequest request) {
-        getLoggedInReceptionist(); // auth check
+        Receptionist admin = getLoggedInReceptionist(); // auth check
 
         Patient saved = doctorManagementService.quickRegister(
                 request.getFirstName(), request.getLastName(),
                 request.getPhone(), request.getEmail(),
-                request.getGender(), request.getAge());
+                request.getGender(), request.getAge(), admin.getId());
 
         return ResponseEntity.ok(Map.of(
                 "id", saved.getId(),
@@ -279,7 +301,7 @@ public class HospitalController {
         Appointment saved = doctorManagementService.bookWalkIn(doctor,
                 request.getPatientPhone(), request.getPatientEmail(),
                 request.getAppointmentDate(), request.getAppointmentTime(),
-                request.getSymptoms(), null, null, null);
+                request.getSymptoms(), null, null, null, admin.getId());
 
         return ResponseEntity.ok(saved);
     }
@@ -342,12 +364,30 @@ public class HospitalController {
     }
 
     @Data static class DoctorUpdateRequest {
+        // Basic Profile (Both admin and doctor can edit)
         @Size(max = 100) private String firstName;
         @Size(max = 100) private String lastName;
         @Size(max = 100) private String specialty;
+        @Size(max = 500) private String specializations;
         @Size(max = 15) private String contact;
         @Size(max = 200) private String location;
         private Boolean available;
+        
+        // Admin-Only: Hospital Assignment
+        @Size(max = 100) private String hospitalId;
+        @Size(max = 100) private String managedBy;
+        
+        // Extended Profile
+        @Size(max = 20) private String gender;
+        @Size(max = 10) private String dateOfBirth;
+        @Size(max = 500) private String qualifications;
+        @Size(max = 50) private String licenseNumber;
+        private Integer yearsOfExperience;
+        @Size(max = 1000) private String bio;
+        @Size(max = 200) private String languagesSpoken;
+        private Double consultationFee;
+        @Size(max = 100) private String emergencyContactName;
+        @Size(max = 15) private String emergencyContactPhone;
     }
 
     @Data static class ReceptionistProfileResponse {
