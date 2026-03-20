@@ -206,6 +206,29 @@ export default function LoginPage() {
     }
   };
 
+  // --- Resend Verification Email Logic ---
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendMessage, setResendMessage] = useState('');
+
+  const handleResendVerification = async () => {
+    setResendLoading(true);
+    setResendMessage('');
+    try {
+      await api.post('/api/auth/resend-verification', { email: formData.email });
+      setResendMessage('Verification email sent! Please check your inbox.');
+      setBotState('working');
+      setBotMessage('Verification email sent!');
+      setShowBubble(true);
+    } catch (err) {
+      setResendMessage(err.response?.data?.message || 'Failed to resend verification email.');
+      setBotState('sad');
+      setBotMessage('Resend failed!');
+      setShowBubble(true);
+    } finally {
+      setResendLoading(false);
+    }
+  };
+
   return (
     <div 
       className="relative min-h-screen w-full bg-cover bg-center flex items-center justify-center overflow-hidden"
@@ -327,7 +350,24 @@ export default function LoginPage() {
                 <a href="#" onClick={(e) => { e.preventDefault(); setForgotModalOpen(true); }} className="hover:text-orange-400 hover:underline">Forgot Password?</a>
               </div>
 
-              {error && <div className="p-3 bg-red-500/80 text-white text-sm rounded-lg text-center backdrop-blur-sm">{error}</div>}
+              {error && (
+                <div className="p-3 bg-red-500/80 text-white text-sm rounded-lg text-center backdrop-blur-sm">
+                  {error}
+                  {error.includes('verify your email') && (
+                    <div className="mt-3">
+                      <button
+                        type="button"
+                        disabled={resendLoading}
+                        onClick={handleResendVerification}
+                        className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg font-semibold mt-2"
+                      >
+                        {resendLoading ? 'Sending...' : 'Resend Verification Email'}
+                      </button>
+                      {resendMessage && <div className="text-green-200 mt-2 text-sm">{resendMessage}</div>}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <button type="submit" disabled={loading} className="w-full bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 text-white py-3 rounded-lg font-bold flex items-center justify-center gap-2 shadow-lg">
                 {loading ? 'Checking...' : 'Sign In'} {!loading && <ArrowRight size={18} />}

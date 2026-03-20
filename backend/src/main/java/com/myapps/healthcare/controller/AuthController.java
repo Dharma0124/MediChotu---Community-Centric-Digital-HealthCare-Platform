@@ -508,6 +508,84 @@ public class AuthController {
         ));
     }
 
+    // --- 11. Resend Verification Email ---
+    @PostMapping("/resend-verification")
+    public ResponseEntity<?> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+        String email = request.getEmail();
+        String role = determineRole(email);
+        if ("UNKNOWN".equals(role)) {
+            return ResponseEntity.badRequest().body(Map.of(
+                "error", "User not found",
+                "message", "No user found with this email."
+            ));
+        }
+        // Find user and check if already verified
+        if ("DOCTOR".equals(role)) {
+            Optional<Doctor> doc = doctorRepository.findByEmail(email);
+            if (doc.isPresent() && doc.get().isEmailVerified()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Already verified",
+                    "message", "Email is already verified."
+                ));
+            }
+            // Generate new token and send email
+            String token = emailVerificationService.generateVerificationToken();
+            doc.ifPresent(d -> {
+                d.setEmailVerificationToken(token);
+                doctorRepository.save(d);
+                emailService.sendEmailVerificationEmail(
+                    d.getEmail(),
+                    d.getFirstName() + " " + d.getLastName(),
+                    token,
+                    "http://localhost:5173"
+                );
+            });
+        } else if ("PATIENT".equals(role)) {
+            Optional<Patient> patient = patientRepository.findByEmail(email);
+            if (patient.isPresent() && patient.get().isEmailVerified()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Already verified",
+                    "message", "Email is already verified."
+                ));
+            }
+            String token = emailVerificationService.generateVerificationToken();
+            patient.ifPresent(p -> {
+                p.setEmailVerificationToken(token);
+                patientRepository.save(p);
+                emailService.sendEmailVerificationEmail(
+                    p.getEmail(),
+                    p.getFirstName() + " " + p.getLastName(),
+                    token,
+                    "http://localhost:5173"
+                );
+            });
+        } else if ("RECEPTIONIST".equals(role)) {
+            Optional<Receptionist> receptionist = receptionistRepository.findByEmail(email);
+            if (receptionist.isPresent() && receptionist.get().isEmailVerified()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Already verified",
+                    "message", "Email is already verified."
+                ));
+            }
+            String token = emailVerificationService.generateVerificationToken();
+            receptionist.ifPresent(r -> {
+                r.setEmailVerificationToken(token);
+                receptionistRepository.save(r);
+                emailService.sendEmailVerificationEmail(
+                    r.getEmail(),
+                    r.getFirstName() + " " + r.getLastName(),
+                    token,
+                    "http://localhost:5173"
+                );
+            });
+        }
+        log.info("Resent verification email to {}", email);
+        return ResponseEntity.ok(Map.of(
+            "message", "Verification email sent! Please check your inbox.",
+            "email", email
+        ));
+    }
+
     // Helper
     private String determineRole(String email) {
         if (doctorRepository.findByEmail(email).isPresent()) return "DOCTOR";
@@ -599,5 +677,11 @@ public class AuthController {
         private String email;
         @NotBlank(message = "Verification token is required")
         private String token;
+    }
+
+    @Data static class ResendVerificationRequest {
+        @NotBlank(message = "Email is required")
+        @Email(message = "Invalid email format")
+        private String email;
     }
 }

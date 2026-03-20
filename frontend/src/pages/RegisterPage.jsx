@@ -12,6 +12,8 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendMessage, setResendMessage] = useState('');
 
   // Unified State for all forms
   const [formData, setFormData] = useState({
@@ -132,6 +134,19 @@ export default function RegisterPage() {
       setError(err.response?.data || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setResendLoading(true);
+    setResendMessage('');
+    try {
+      await api.post('/api/auth/resend-verification', { email: formData.email });
+      setResendMessage('Verification email sent! Please check your inbox.');
+    } catch (err) {
+      setResendMessage(err.response?.data?.message || 'Failed to resend verification email.');
+    } finally {
+      setResendLoading(false);
     }
   };
 
@@ -387,6 +402,19 @@ export default function RegisterPage() {
               {error && (
                 <div className="p-3 bg-red-500/80 text-white text-sm rounded-lg text-center backdrop-blur-sm">
                   {error}
+                  {error.includes('verify your email') && (
+                    <div className="mt-3">
+                      <button
+                        type="button"
+                        disabled={resendLoading}
+                        onClick={handleResendVerification}
+                        className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg font-semibold mt-2"
+                      >
+                        {resendLoading ? 'Sending...' : 'Resend Verification Email'}
+                      </button>
+                      {resendMessage && <div className="text-green-200 mt-2 text-sm">{resendMessage}</div>}
+                    </div>
+                  )}
                 </div>
               )}
 
