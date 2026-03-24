@@ -117,6 +117,32 @@ public class AppointmentService {
                 "Appointment cancelled for " + appointment.getPatientName() +
                         " on " + appointment.getAppointmentDate() + " at " +
                         appointment.getAppointmentTime() + "." + bookingRef);
+
+        patientRepository.findById(appointment.getPatientId()).ifPresent(patient -> {
+            if (patient.getEmail() != null && !patient.getEmail().isBlank()) {
+                emailService.sendAppointmentCancellationEmail(
+                        patient.getEmail(),
+                        appointment.getPatientName(),
+                        appointment.getDoctorName(),
+                        String.valueOf(appointment.getAppointmentDate()),
+                        appointment.getAppointmentTime(),
+                        appointment.getBookingId()
+                );
+            }
+        });
+
+        doctorRepository.findById(appointment.getDoctorId()).ifPresent(doctor -> {
+            if (doctor.getEmail() != null && !doctor.getEmail().isBlank()) {
+                emailService.sendAppointmentCancellationEmail(
+                        doctor.getEmail(),
+                        doctor.getFirstName() + " " + doctor.getLastName(),
+                        appointment.getDoctorName(),
+                        String.valueOf(appointment.getAppointmentDate()),
+                        appointment.getAppointmentTime(),
+                        appointment.getBookingId()
+                );
+            }
+        });
         
         // Notify receptionists if doctor is hospital-based
         doctorRepository.findById(appointment.getDoctorId()).ifPresent(doctor -> {
@@ -127,6 +153,18 @@ public class AppointmentService {
                             "Appointment cancelled: " + appointment.getPatientName() + " with Dr. " + 
                             appointment.getDoctorName() + " on " + appointment.getAppointmentDate() + 
                             " at " + appointment.getAppointmentTime() + bookingRef);
+
+                    if (receptionist.getEmail() != null && !receptionist.getEmail().isBlank()) {
+                        emailService.sendReceptionistCriticalAlertEmail(
+                                receptionist.getEmail(),
+                                receptionist.getFirstName() + " " + receptionist.getLastName(),
+                                "Appointment cancelled",
+                                "Patient: " + appointment.getPatientName() + "\nDoctor: Dr. " + appointment.getDoctorName() +
+                                        "\nDate: " + appointment.getAppointmentDate() +
+                                        "\nTime: " + appointment.getAppointmentTime() +
+                                        "\nBooking: " + (appointment.getBookingId() != null ? appointment.getBookingId() : "N/A")
+                        );
+                    }
                 }
             }
         });
@@ -193,6 +231,36 @@ public class AppointmentService {
                 "Appointment rescheduled by " + oldAppointment.getPatientName() +
                         " from " + oldAppointment.getAppointmentDate() + " " + oldAppointment.getAppointmentTime() +
                         " to " + newDate + " " + newTime + ". Booking: " + newBookingId);
+
+        patientRepository.findById(oldAppointment.getPatientId()).ifPresent(patient -> {
+            if (patient.getEmail() != null && !patient.getEmail().isBlank()) {
+                emailService.sendAppointmentRescheduledEmail(
+                        patient.getEmail(),
+                        oldAppointment.getPatientName(),
+                        oldAppointment.getDoctorName(),
+                        String.valueOf(oldAppointment.getAppointmentDate()),
+                        oldAppointment.getAppointmentTime(),
+                        String.valueOf(newDate),
+                        newTime,
+                        newBookingId
+                );
+            }
+        });
+
+        doctorRepository.findById(oldAppointment.getDoctorId()).ifPresent(doctor -> {
+            if (doctor.getEmail() != null && !doctor.getEmail().isBlank()) {
+                emailService.sendAppointmentRescheduledEmail(
+                        doctor.getEmail(),
+                        doctor.getFirstName() + " " + doctor.getLastName(),
+                        oldAppointment.getDoctorName(),
+                        String.valueOf(oldAppointment.getAppointmentDate()),
+                        oldAppointment.getAppointmentTime(),
+                        String.valueOf(newDate),
+                        newTime,
+                        newBookingId
+                );
+            }
+        });
         
         // Notify receptionists if doctor is hospital-based
         doctorRepository.findById(oldAppointment.getDoctorId()).ifPresent(doctor -> {
@@ -203,6 +271,19 @@ public class AppointmentService {
                             "Appointment rescheduled: " + oldAppointment.getPatientName() + " with Dr. " + 
                             oldAppointment.getDoctorName() + " from " + oldAppointment.getAppointmentDate() + 
                             " " + oldAppointment.getAppointmentTime() + " to " + newDate + " " + newTime);
+
+                    if (receptionist.getEmail() != null && !receptionist.getEmail().isBlank()) {
+                        emailService.sendReceptionistCriticalAlertEmail(
+                                receptionist.getEmail(),
+                                receptionist.getFirstName() + " " + receptionist.getLastName(),
+                                "Appointment rescheduled",
+                                "Patient: " + oldAppointment.getPatientName() +
+                                        "\nDoctor: Dr. " + oldAppointment.getDoctorName() +
+                                        "\nPrevious: " + oldAppointment.getAppointmentDate() + " " + oldAppointment.getAppointmentTime() +
+                                        "\nUpdated: " + newDate + " " + newTime +
+                                        "\nNew booking: " + newBookingId
+                        );
+                    }
                 }
             }
         });

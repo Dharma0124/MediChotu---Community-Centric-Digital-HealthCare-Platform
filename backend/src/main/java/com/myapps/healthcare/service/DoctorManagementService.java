@@ -36,6 +36,7 @@ public class DoctorManagementService {
     private final ReceptionistRepository receptionistRepository;
     private final NotificationService notificationService;
     private final SlotService slotService;
+    private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
 
     // ==================== CHECK-IN / CHECK-OUT ====================
@@ -132,10 +133,13 @@ public class DoctorManagementService {
                 .leaveDate(leaveDate)
                 .reason(reason)
                 .build();
-        leaveRepository.save(leave);
+        DoctorLeave savedLeave = Objects.requireNonNull(
+            leaveRepository.save(leave),
+            "Saved leave cannot be null"
+        );
 
         cancelAppointmentsForLeave(doctor, leaveDate, null);
-        return leave;
+        return savedLeave;
     }
     
     @Transactional
@@ -152,7 +156,10 @@ public class DoctorManagementService {
                 .leaveDate(leaveDate)
                 .reason(reason)
                 .build();
-        leaveRepository.save(leave);
+        DoctorLeave savedLeave = Objects.requireNonNull(
+            leaveRepository.save(leave),
+            "Saved leave cannot be null"
+        );
 
         cancelAppointmentsForLeave(doctor, leaveDate, receptionistId);
         
@@ -162,9 +169,22 @@ public class DoctorManagementService {
             notificationService.notify(receptionistId,
                     "Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + " marked on leave for " + 
                     leaveDate + reasonMsg + " — availability removed.");
+
+            receptionistRepository.findById(receptionistId).ifPresent(receptionist -> {
+                if (receptionist.getEmail() != null && !receptionist.getEmail().isBlank()) {
+                    emailService.sendReceptionistCriticalAlertEmail(
+                            receptionist.getEmail(),
+                            receptionist.getFirstName() + " " + receptionist.getLastName(),
+                            "Doctor leave created",
+                            "Doctor: Dr. " + doctor.getFirstName() + " " + doctor.getLastName() +
+                                    "\nDate: " + leaveDate +
+                                    (reasonMsg.isBlank() ? "" : "\nReason: " + reason)
+                    );
+                }
+            });
         }
         
-        return leave;
+        return savedLeave;
     }
 
     /**
@@ -186,7 +206,10 @@ public class DoctorManagementService {
                 .leaveDate(leaveDate)
                 .reason(reason)
                 .build();
-        leaveRepository.save(leave);
+        DoctorLeave savedLeave = Objects.requireNonNull(
+            leaveRepository.save(leave),
+            "Saved leave cannot be null"
+        );
 
         // Cancel appointments and notify affected patients
         cancelAppointmentsForLeave(doctor, leaveDate, null);
@@ -200,10 +223,21 @@ public class DoctorManagementService {
                 notificationService.notify(receptionist.getId(),
                         "Dr. " + doctor.getFirstName() + " " + doctor.getLastName() + " marked on leave for " + 
                         leaveDate + reasonMsg + " — availability removed.");
+
+                if (receptionist.getEmail() != null && !receptionist.getEmail().isBlank()) {
+                    emailService.sendReceptionistCriticalAlertEmail(
+                            receptionist.getEmail(),
+                            receptionist.getFirstName() + " " + receptionist.getLastName(),
+                            "Doctor leave created",
+                            "Doctor: Dr. " + doctor.getFirstName() + " " + doctor.getLastName() +
+                                    "\nDate: " + leaveDate +
+                                    (reasonMsg.isBlank() ? "" : "\nReason: " + reason)
+                    );
+                }
             }
         }
         
-        return leave;
+        return savedLeave;
     }
 
     public void removeLeave(String doctorId, LocalDate date) {
@@ -238,9 +272,23 @@ public class DoctorManagementService {
         
         // Notify receptionist of leave cancellation summary
         if (receptionistId != null && cancelledCount > 0) {
+            final int finalCancelledCount = cancelledCount;
             notificationService.notify(receptionistId,
-                    cancelledCount + " appointment(s) auto-cancelled for Dr. " + doctor.getFirstName() + " " +
+                finalCancelledCount + " appointment(s) auto-cancelled for Dr. " + doctor.getFirstName() + " " +
                     doctor.getLastName() + " on " + leaveDate + ". All patients notified.");
+
+            receptionistRepository.findById(receptionistId).ifPresent(receptionist -> {
+                if (receptionist.getEmail() != null && !receptionist.getEmail().isBlank()) {
+                    emailService.sendReceptionistCriticalAlertEmail(
+                            receptionist.getEmail(),
+                            receptionist.getFirstName() + " " + receptionist.getLastName(),
+                            "Appointments auto-cancelled due to leave",
+                            "Doctor: Dr. " + doctor.getFirstName() + " " + doctor.getLastName() +
+                                    "\nLeave date: " + leaveDate +
+                                    "\nCancelled appointments: " + finalCancelledCount
+                    );
+                }
+            });
         }
     }
 

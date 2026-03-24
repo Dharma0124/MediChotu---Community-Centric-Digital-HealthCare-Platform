@@ -127,6 +127,8 @@ export default function RegisterPage() {
         toast.success('Patient Registration Successful! Please Login.');
       }
 
+      localStorage.setItem('registerEmail', formData.email);
+
       navigate('/login');
 
     } catch (err) {

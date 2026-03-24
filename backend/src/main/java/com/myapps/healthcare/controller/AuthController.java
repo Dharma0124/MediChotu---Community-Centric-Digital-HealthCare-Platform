@@ -22,6 +22,7 @@ import com.myapps.healthcare.service.EmailService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -63,6 +64,9 @@ public class AuthController {
     private final TokenBlacklistRepository tokenBlacklistRepository;
     private final EmailVerificationService emailVerificationService;
     private final EmailService emailService;
+
+    @Value("${medichotu.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     // --- 1. Login ---
     @PostMapping("/login")
@@ -248,7 +252,7 @@ public class AuthController {
                 request.getEmail(),
                 request.getAdminFirstName() + " " + request.getAdminLastName(),
                 verificationToken,
-                request.getFrontendUrl() != null ? request.getFrontendUrl() : "http://localhost:5173"
+                request.getFrontendUrl() != null ? request.getFrontendUrl() : frontendUrl
             );
             log.info("✅ Verification email sent to: {}", request.getEmail());
         } catch (Exception e) {
@@ -310,7 +314,7 @@ public class AuthController {
                 request.getEmail(),
                 request.getFirstName() + " " + request.getLastName(),
                 verificationToken,
-                request.getFrontendUrl() != null ? request.getFrontendUrl() : "http://localhost:5173"
+                request.getFrontendUrl() != null ? request.getFrontendUrl() : frontendUrl
             );
             log.info("✅ Verification email sent to: {}", request.getEmail());
         } catch (Exception e) {
@@ -366,7 +370,7 @@ public class AuthController {
                 request.getEmail(),
                 request.getFirstName() + " " + request.getLastName(),
                 verificationToken,
-                request.getFrontendUrl() != null ? request.getFrontendUrl() : "http://localhost:5173"
+                request.getFrontendUrl() != null ? request.getFrontendUrl() : frontendUrl
             );
             log.info("✅ Verification email sent to: {}", request.getEmail());
         } catch (Exception e) {
@@ -537,7 +541,7 @@ public class AuthController {
                     d.getEmail(),
                     d.getFirstName() + " " + d.getLastName(),
                     token,
-                    "http://localhost:5173"
+                    frontendUrl
                 );
             });
         } else if ("PATIENT".equals(role)) {
@@ -556,7 +560,7 @@ public class AuthController {
                     p.getEmail(),
                     p.getFirstName() + " " + p.getLastName(),
                     token,
-                    "http://localhost:5173"
+                    frontendUrl
                 );
             });
         } else if ("RECEPTIONIST".equals(role)) {
@@ -575,7 +579,7 @@ public class AuthController {
                     r.getEmail(),
                     r.getFirstName() + " " + r.getLastName(),
                     token,
-                    "http://localhost:5173"
+                    frontendUrl
                 );
             });
         }

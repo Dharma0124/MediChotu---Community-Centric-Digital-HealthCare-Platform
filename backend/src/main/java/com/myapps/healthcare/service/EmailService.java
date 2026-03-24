@@ -12,6 +12,9 @@ import org.springframework.retry.annotation.Retryable;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -21,6 +24,9 @@ public class EmailService {
 
     @Value("${medichotu.mail.from:noreply@medichotu.com}")
     private String fromAddress;
+
+    @Value("${medichotu.mail.brand-name:MediChotu}")
+    private String brandName;
 
     /**
      * Escapes HTML special characters to prevent XSS in email templates.
@@ -32,6 +38,15 @@ public class EmailService {
                      .replace(">", "&gt;")
                      .replace("\"", "&quot;")
                      .replace("'", "&#39;");
+    }
+
+    /**
+     * Applies configurable branding to subject/body so templates stay reusable.
+     */
+    private void sendBrandedHtmlEmail(String to, String subject, String htmlBody) {
+        String brandedSubject = subject.replace("MediChotu", brandName);
+        String brandedBody = htmlBody.replace("MediChotu", escapeHtml(brandName));
+        sendHtmlEmail(to, brandedSubject, brandedBody);
     }
 
     /**
@@ -56,7 +71,7 @@ public class EmailService {
             </div>
         """.formatted(otpCode);
 
-        sendHtmlEmail(toEmail, subject, htmlBody);
+        sendBrandedHtmlEmail(toEmail, subject, htmlBody);
     }
 
     /**
@@ -99,7 +114,7 @@ public class EmailService {
             </div>
         """.formatted(safeDoctorName, totalCount, safeDate, appointmentTableHtml);
 
-        sendHtmlEmail(toEmail, subject, htmlBody);
+        sendBrandedHtmlEmail(toEmail, subject, htmlBody);
     }
 
     /**
@@ -148,7 +163,7 @@ public class EmailService {
             </div>
         """.formatted(safePatientName, safeDoctorName, safeDate, safeTime);
 
-        sendHtmlEmail(toEmail, subject, htmlBody);
+        sendBrandedHtmlEmail(toEmail, subject, htmlBody);
     }
 
     /**
@@ -192,7 +207,7 @@ public class EmailService {
             </div>
         """.formatted(safePatientName, safeDoctorName, safeDate);
 
-        sendHtmlEmail(toEmail, subject, htmlBody);
+        sendBrandedHtmlEmail(toEmail, subject, htmlBody);
     }
 
     /**
@@ -251,7 +266,104 @@ public class EmailService {
             </div>
         """.formatted(safePatientName, safeBookingId, safeDoctorName, safeDate, safeTime);
 
-        sendHtmlEmail(toEmail, subject, htmlBody);
+        sendBrandedHtmlEmail(toEmail, subject, htmlBody);
+    }
+
+    /**
+     * Send appointment cancellation email.
+     */
+    @Async
+    public void sendAppointmentCancellationEmail(String toEmail, String recipientName, String doctorName,
+                                                 String date, String time, String bookingId) {
+        String safeRecipientName = escapeHtml(recipientName);
+        String safeDoctorName = escapeHtml(doctorName);
+        String safeDate = escapeHtml(date);
+        String safeTime = escapeHtml(time);
+        String safeBookingId = escapeHtml(bookingId != null ? bookingId : "N/A");
+
+        String subject = "Cancelled: Appointment with Dr. " + safeDoctorName + " on " + safeDate;
+        String htmlBody = """
+            <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+                <h2 style="margin: 0 0 8px; color: #b91c1c;">Appointment Cancelled</h2>
+                <p style="color: #334155;">Hello <strong>%s</strong>,</p>
+                <p style="color: #475569;">Your appointment has been cancelled.</p>
+                <div style="background: #fef2f2; border-left: 4px solid #ef4444; border-radius: 8px; padding: 14px; margin: 14px 0;">
+                    <p style="margin: 4px 0;"><strong>Booking ID:</strong> %s</p>
+                    <p style="margin: 4px 0;"><strong>Doctor:</strong> Dr. %s</p>
+                    <p style="margin: 4px 0;"><strong>Date:</strong> %s</p>
+                    <p style="margin: 4px 0;"><strong>Time:</strong> %s</p>
+                </div>
+                <p style="color: #64748b; font-size: 13px;">Please use MediChotu to book another available slot.</p>
+            </div>
+        """.formatted(safeRecipientName, safeBookingId, safeDoctorName, safeDate, safeTime);
+
+        sendBrandedHtmlEmail(toEmail, subject, htmlBody);
+    }
+
+    /**
+     * Send appointment reschedule email.
+     */
+    @Async
+    public void sendAppointmentRescheduledEmail(String toEmail, String recipientName, String doctorName,
+                                                String oldDate, String oldTime,
+                                                String newDate, String newTime,
+                                                String newBookingId) {
+        String safeRecipientName = escapeHtml(recipientName);
+        String safeDoctorName = escapeHtml(doctorName);
+        String safeOldDate = escapeHtml(oldDate);
+        String safeOldTime = escapeHtml(oldTime);
+        String safeNewDate = escapeHtml(newDate);
+        String safeNewTime = escapeHtml(newTime);
+        String safeBookingId = escapeHtml(newBookingId != null ? newBookingId : "N/A");
+
+        String subject = "Rescheduled: Appointment with Dr. " + safeDoctorName + " to " + safeNewDate;
+        String htmlBody = """
+            <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+                <h2 style="margin: 0 0 8px; color: #1d4ed8;">Appointment Rescheduled</h2>
+                <p style="color: #334155;">Hello <strong>%s</strong>,</p>
+                <p style="color: #475569;">Your appointment has been successfully moved to a new slot.</p>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0;">
+                    <div style="background: #fff7ed; border-left: 4px solid #f59e0b; border-radius: 8px; padding: 12px;">
+                        <p style="margin: 4px 0; font-weight: 600; color: #9a3412;">Previous</p>
+                        <p style="margin: 4px 0;"><strong>Date:</strong> %s</p>
+                        <p style="margin: 4px 0;"><strong>Time:</strong> %s</p>
+                    </div>
+                    <div style="background: #eff6ff; border-left: 4px solid #2563eb; border-radius: 8px; padding: 12px;">
+                        <p style="margin: 4px 0; font-weight: 600; color: #1d4ed8;">Updated</p>
+                        <p style="margin: 4px 0;"><strong>Date:</strong> %s</p>
+                        <p style="margin: 4px 0;"><strong>Time:</strong> %s</p>
+                    </div>
+                </div>
+                <p style="margin: 4px 0;"><strong>Doctor:</strong> Dr. %s</p>
+                <p style="margin: 4px 0;"><strong>New Booking ID:</strong> %s</p>
+            </div>
+        """.formatted(safeRecipientName, safeOldDate, safeOldTime, safeNewDate, safeNewTime, safeDoctorName, safeBookingId);
+
+        sendBrandedHtmlEmail(toEmail, subject, htmlBody);
+    }
+
+    /**
+     * Send critical alert email to receptionist.
+     */
+    @Async
+    public void sendReceptionistCriticalAlertEmail(String toEmail, String receptionistName, String alertTitle, String details) {
+        String safeName = escapeHtml(receptionistName);
+        String safeTitle = escapeHtml(alertTitle);
+        String safeDetails = escapeHtml(details);
+
+        String subject = "[Critical Alert] " + safeTitle;
+        String htmlBody = """
+            <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 540px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+                <h2 style="margin: 0 0 8px; color: #b45309;">MediChotu Critical Reception Alert</h2>
+                <p style="color: #334155;">Hello <strong>%s</strong>,</p>
+                <p style="color: #475569;">%s</p>
+                <div style="background: #fff7ed; border-left: 4px solid #f97316; border-radius: 8px; padding: 12px; margin-top: 12px; white-space: pre-line; color: #334155;">
+                    %s
+                </div>
+            </div>
+        """.formatted(safeName, safeTitle, safeDetails);
+
+        sendBrandedHtmlEmail(toEmail, subject, htmlBody);
     }
 
     /**
@@ -283,7 +395,9 @@ public class EmailService {
     public void sendEmailVerificationEmail(String toEmail, String userName, String verificationToken, String frontendUrl) {
         String safeUserName = escapeHtml(userName);
         String subject = "🔐 MediChotu — Verify Your Email Address";
-        String verificationLink = frontendUrl + "/verify-email?token=" + verificationToken;
+        String encodedEmail = URLEncoder.encode(toEmail, StandardCharsets.UTF_8);
+        String encodedToken = URLEncoder.encode(verificationToken, StandardCharsets.UTF_8);
+        String verificationLink = frontendUrl + "/verify-email?email=" + encodedEmail + "&token=" + encodedToken;
         String htmlBody = """
             <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 30px; border: 1px solid #e2e8f0; border-radius: 12px;">
                 <div style="text-align: center; margin-bottom: 25px;">
@@ -322,6 +436,6 @@ public class EmailService {
             </div>
         """.formatted(safeUserName, verificationLink, verificationLink);
         
-        sendHtmlEmail(toEmail, subject, htmlBody);
+        sendBrandedHtmlEmail(toEmail, subject, htmlBody);
     }
 }

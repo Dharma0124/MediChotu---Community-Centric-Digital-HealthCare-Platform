@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { Mail, CheckCircle, AlertCircle, Clock } from 'lucide-react';
 import api from '../api';
@@ -12,6 +12,7 @@ export default function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const token = searchParams.get('token');
+  const emailFromUrl = searchParams.get('email');
   
   const [step, setStep] = useState(token ? 'verifying' : 'input'); // 'input', 'verifying', 'success', 'error'
   const [email, setEmail] = useState('');
@@ -19,10 +20,15 @@ export default function VerifyEmailPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [countdownSeconds, setCountdownSeconds] = useState(5);
+  const hasAutoVerifiedRef = useRef(false);
+  const isSubmittingRef = useRef(false);
 
   // Auto-verify if token is in URL
   useEffect(() => {
-    if (token) {
+    // React StrictMode runs effects twice in development.
+    // Guard to prevent duplicate verification requests for the same link.
+    if (token && !hasAutoVerifiedRef.current) {
+      hasAutoVerifiedRef.current = true;
       verifyEmailWithToken(token);
     }
   }, [token]);
@@ -38,32 +44,41 @@ export default function VerifyEmailPage() {
   }, [step, countdownSeconds, navigate]);
 
   const verifyEmailWithToken = async (verificationToken) => {
+    if (isSubmittingRef.current) {
+      return;
+    }
+
     if (!email && !token) {
       setStep('error');
       setMessage('Email is required.');
       return;
     }
 
+    isSubmittingRef.current = true;
     setLoading(true);
     setStep('verifying');
     
     try {
-      // If token is from URL, we need email from input or localStorage
+      // If token is from URL, prefer email in URL, then typed email, then local storage fallback.
       let emailToVerify = email;
       if (token && !emailToVerify) {
-        emailToVerify = localStorage.getItem('registerEmail') || '';
+        emailToVerify = emailFromUrl || localStorage.getItem('registerEmail') || '';
       }
 
       if (!emailToVerify) {
         setStep('input');
         setMessage('Please enter your email address.');
         setLoading(false);
+        isSubmittingRef.current = false;
         return;
       }
 
+      const normalizedEmail = emailToVerify.trim().toLowerCase();
+      const normalizedToken = verificationToken.trim();
+
       const response = await api.post('/api/auth/verify-email', {
-        email: emailToVerify,
-        token: verificationToken,
+        email: normalizedEmail,
+        token: normalizedToken,
       });
 
       setStep('success');
@@ -81,6 +96,7 @@ export default function VerifyEmailPage() {
       console.error('Email verification error:', error);
     } finally {
       setLoading(false);
+      isSubmittingRef.current = false;
     }
   };
 

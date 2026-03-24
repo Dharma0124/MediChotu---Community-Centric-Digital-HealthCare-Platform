@@ -68,6 +68,7 @@ public class SecurityConfig {
                 
                 // 2. Allow Authentication (Login, Register, Password Recovery)
                 .requestMatchers("/api/auth/login", "/api/auth/register/**").permitAll()
+                .requestMatchers("/api/auth/verify-email", "/api/auth/resend-verification").permitAll()
                 .requestMatchers("/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                 .requestMatchers("/api/auth/refresh", "/api/auth/logout").permitAll()
                 // 3. Allow Public Data (Hospitals, Doctors List)

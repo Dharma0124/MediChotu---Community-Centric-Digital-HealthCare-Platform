@@ -51,7 +51,11 @@ public class EmailVerificationService {
     public boolean validatePatientEmailToken(String email, String token) {
         return patientRepository.findByEmail(email)
                 .map(patient -> {
-                    if (!patient.isEmailVerified() && token.equals(patient.getEmailVerificationToken())) {
+                    if (patient.isEmailVerified()) {
+                        log.info("Patient email already verified: {}", email);
+                        return true;
+                    }
+                    if (token.equals(patient.getEmailVerificationToken())) {
                         // Mark email as verified
                         patient.setEmailVerified(true);
                         patient.setEmailVerificationToken(null);  // Clear token after use
@@ -71,7 +75,11 @@ public class EmailVerificationService {
     public boolean validateDoctorEmailToken(String email, String token) {
         return doctorRepository.findByEmail(email)
                 .map(doctor -> {
-                    if (!doctor.isEmailVerified() && token.equals(doctor.getEmailVerificationToken())) {
+                    if (doctor.isEmailVerified()) {
+                        log.info("Doctor email already verified: {}", email);
+                        return true;
+                    }
+                    if (token.equals(doctor.getEmailVerificationToken())) {
                         doctor.setEmailVerified(true);
                         doctor.setEmailVerificationToken(null);
                         doctorRepository.save(doctor);
@@ -90,7 +98,11 @@ public class EmailVerificationService {
     public boolean validateReceptionistEmailToken(String email, String token) {
         return receptionistRepository.findByEmail(email)
                 .map(receptionist -> {
-                    if (!receptionist.isEmailVerified() && token.equals(receptionist.getEmailVerificationToken())) {
+                    if (receptionist.isEmailVerified()) {
+                        log.info("Receptionist email already verified: {}", email);
+                        return true;
+                    }
+                    if (token.equals(receptionist.getEmailVerificationToken())) {
                         receptionist.setEmailVerified(true);
                         receptionist.setEmailVerificationToken(null);
                         receptionistRepository.save(receptionist);
