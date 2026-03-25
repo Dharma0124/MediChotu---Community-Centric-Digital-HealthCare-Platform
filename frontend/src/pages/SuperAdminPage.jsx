@@ -34,6 +34,7 @@ import {
 } from "recharts";
 
 // api instance from ../api.js auto-attaches JWT Bearer token
+const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:8080/api").replace(/\/api\/?$/, "");
 
 /* ============================================================
    KEY‑ENTRY SCREEN
@@ -46,6 +47,14 @@ function KeyEntry({ onAuthenticated }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!key.trim()) return toast.error("Enter the admin key");
+
+    const token = localStorage.getItem("token");
+    if (!token) {
+      toast.error("Please login first, then open Super Admin.");
+      window.location.href = "/login";
+      return;
+    }
+
     setLoading(true);
     try {
       await api.get("/api/admin/stats", {
@@ -53,15 +62,27 @@ function KeyEntry({ onAuthenticated }) {
       });
       sessionStorage.setItem("adminKey", key.trim());
       onAuthenticated(key.trim());
-    } catch {
-      toast.error("Invalid admin key");
+    } catch (err) {
+      const status = err?.response?.status;
+      const message =
+        err?.response?.data?.message ||
+        (typeof err?.response?.data === "string" ? err.response.data : "");
+
+      if (status === 401) {
+        toast.error("Session expired. Please login again.");
+        window.location.href = "/login";
+      } else if (status === 403 || /Invalid admin key/i.test(message)) {
+        toast.error("Invalid admin key");
+      } else {
+        toast.error(message || "Unable to validate admin key right now");
+      }
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+    <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-slate-900 via-slate-800 to-slate-900">
       <form
         onSubmit={handleSubmit}
         className="bg-white/5 backdrop-blur-lg border border-white/10 rounded-2xl p-8 w-full max-w-md shadow-2xl"
@@ -118,7 +139,7 @@ function StatCard({ icon: Icon, label, value, color = "indigo" }) {
   const c = colors[color] || colors.indigo;
   return (
     <div
-      className={`bg-gradient-to-br ${c} border rounded-xl p-5 flex items-center gap-4`}
+      className={`bg-linear-to-br ${c} border rounded-xl p-5 flex items-center gap-4`}
     >
       <Icon className="w-8 h-8 shrink-0" />
       <div>
@@ -141,6 +162,13 @@ const SOURCE_COLORS = { ONLINE: "#6366f1", WALK_IN: "#10b981", CHAT: "#f59e0b" }
 
 function DashboardTab({ stats, adminKey }) {
   const [analytics, setAnalytics] = useState(null);
+  const [reminderMetrics, setReminderMetrics] = useState(null);
+  const [reminderDashboard, setReminderDashboard] = useState(null);
+  const [reminderJobs, setReminderJobs] = useState([]);
+  const [reminderFilter, setReminderFilter] = useState("ALL");
+  const [reminderLoading, setReminderLoading] = useState(false);
+  const [retryingJobId, setRetryingJobId] = useState("");
+  const [bulkRetrying, setBulkRetrying] = useState(false);
 
   useEffect(() => {
     if (!adminKey) return;
@@ -148,6 +176,63 @@ function DashboardTab({ stats, adminKey }) {
       .then(({ data }) => setAnalytics(data))
       .catch(() => {});
   }, [adminKey]);
+
+  const loadReminderResults = useCallback(async () => {
+    if (!adminKey) return;
+    setReminderLoading(true);
+    const headers = { headers: { "X-Admin-Key": adminKey } };
+    const statusQuery = reminderFilter === "ALL" ? "" : `status=${reminderFilter}&`;
+    try {
+      const [metricsRes, dashboardRes, jobsRes] = await Promise.all([
+        api.get("/api/admin/reminders/metrics", headers),
+        api.get("/api/admin/reminders/dashboard", headers),
+        api.get(`/api/admin/reminders/jobs?${statusQuery}limit=100`, headers),
+      ]);
+      setReminderMetrics(metricsRes.data || null);
+      setReminderDashboard(dashboardRes.data || null);
+      setReminderJobs(Array.isArray(jobsRes.data) ? jobsRes.data : []);
+    } catch {
+      toast.error("Failed to load reminder phase results");
+    } finally {
+      setReminderLoading(false);
+    }
+  }, [adminKey, reminderFilter]);
+
+  useEffect(() => {
+    loadReminderResults();
+  }, [loadReminderResults]);
+
+  const retryJob = async (jobId) => {
+    if (!jobId) return;
+    setRetryingJobId(jobId);
+    try {
+      await api.post(`/api/admin/reminders/jobs/${jobId}/retry`, {}, { headers: { "X-Admin-Key": adminKey } });
+      toast.success("Job queued for retry");
+      loadReminderResults();
+    } catch {
+      toast.error("Failed to retry job");
+    } finally {
+      setRetryingJobId("");
+    }
+  };
+
+  const retryFailedBulk = async () => {
+    setBulkRetrying(true);
+    try {
+      const { data } = await api.post(
+        "/api/admin/reminders/retry-failed?limit=100",
+        {},
+        { headers: { "X-Admin-Key": adminKey } }
+      );
+      const count = data?.retriedCount ?? 0;
+      toast.success(`Queued ${count} failed job(s) for retry`);
+      loadReminderResults();
+    } catch {
+      toast.error("Failed to bulk retry jobs");
+    } finally {
+      setBulkRetrying(false);
+    }
+  };
 
   if (!stats) return <Loader />;
 
@@ -176,6 +261,29 @@ function DashboardTab({ stats, adminKey }) {
   })) || [];
 
   const topSpecialties = analytics?.topSpecialties || [];
+  const alerts = reminderMetrics?.alerts || [];
+  const reminderStats = [
+    { label: "Pending", value: reminderMetrics?.pendingJobs ?? 0 },
+    { label: "Retry", value: reminderMetrics?.retryJobs ?? 0 },
+    { label: "Processing", value: reminderMetrics?.processingJobs ?? 0 },
+    { label: "Sent", value: reminderMetrics?.sentJobs ?? 0 },
+    { label: "Failed", value: reminderMetrics?.failedJobs ?? 0 },
+    { label: "Overdue", value: reminderMetrics?.overdueJobs ?? 0 },
+  ];
+
+  const statusClass = (status) => {
+    const map = {
+      PENDING: "bg-amber-500/20 text-amber-300",
+      RETRY: "bg-orange-500/20 text-orange-300",
+      PROCESSING: "bg-cyan-500/20 text-cyan-300",
+      SENT: "bg-emerald-500/20 text-emerald-300",
+      FAILED: "bg-rose-500/20 text-rose-300",
+      CANCELLED: "bg-slate-500/20 text-slate-300",
+    };
+    return map[status] || "bg-slate-500/20 text-slate-300";
+  };
+
+  const fmt = (v) => (v ? new Date(v).toLocaleString("en-IN") : "-");
 
   return (
     <div>
@@ -294,6 +402,180 @@ function DashboardTab({ stats, adminKey }) {
           </ChartCard>
         )}
       </div>
+
+      <h2 className="text-xl font-bold text-white mt-10 mb-5">Reminder Phases (Phase 1/2/3)</h2>
+      <div className="bg-white/5 border border-white/10 rounded-xl p-5 space-y-5">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <p className="text-sm text-slate-300 font-semibold">Worker Health</p>
+            <p className="text-xs text-slate-500">Durable jobs, retry controls, alerts, and retention visibility</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {reminderMetrics?.healthStatus && (
+              <span
+                className={`px-2 py-1 rounded-full text-xs font-medium ${
+                  reminderMetrics.healthStatus === "HEALTHY"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-rose-500/20 text-rose-300"
+                }`}
+              >
+                {reminderMetrics.healthStatus}
+              </span>
+            )}
+            <button
+              onClick={loadReminderResults}
+              className="px-3 py-1.5 text-xs rounded-lg bg-white/10 hover:bg-white/20 text-slate-300"
+            >
+              Refresh
+            </button>
+            <button
+              onClick={retryFailedBulk}
+              disabled={bulkRetrying}
+              className="px-3 py-1.5 text-xs rounded-lg bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50"
+            >
+              {bulkRetrying ? "Retrying..." : "Retry Failed (Bulk)"}
+            </button>
+          </div>
+        </div>
+
+        {reminderLoading ? (
+          <Loader />
+        ) : (
+          <>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              {reminderStats.map((item) => (
+                <div key={item.label} className="bg-white/5 border border-white/10 rounded-lg p-3">
+                  <p className="text-lg font-bold text-white">{item.value}</p>
+                  <p className="text-xs text-slate-400">{item.label}</p>
+                </div>
+              ))}
+            </div>
+
+            {alerts.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-rose-300">Active Alerts</p>
+                {alerts.map((alert, idx) => (
+                  <div key={`${alert.code}-${idx}`} className="text-xs bg-rose-500/10 border border-rose-500/20 rounded-lg p-2 text-rose-200">
+                    {alert.code}: value {alert.currentValue} (threshold {alert.threshold})
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="bg-white/5 border border-white/10 rounded-lg p-3">
+                <p className="text-xs text-slate-400 mb-2">Next Due Jobs</p>
+                {Array.isArray(reminderDashboard?.nextDueJobs) && reminderDashboard.nextDueJobs.length > 0 ? (
+                  <div className="space-y-2">
+                    {reminderDashboard.nextDueJobs.map((j) => (
+                      <div key={j.id} className="text-xs text-slate-300 border border-white/10 rounded p-2">
+                        <p className="font-medium text-white">{j.patientName} - Dr. {j.doctorName}</p>
+                        <p>Due: {fmt(j.dueAt)}</p>
+                        <p>Next Attempt: {fmt(j.nextAttemptAt)}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">No upcoming jobs.</p>
+                )}
+              </div>
+
+              <div className="bg-white/5 border border-white/10 rounded-lg p-3">
+                <p className="text-xs text-slate-400 mb-2">Failed Job Samples</p>
+                {Array.isArray(reminderDashboard?.failedJobSamples) && reminderDashboard.failedJobSamples.length > 0 ? (
+                  <div className="space-y-2">
+                    {reminderDashboard.failedJobSamples.map((j) => (
+                      <div key={j.id} className="text-xs text-slate-300 border border-white/10 rounded p-2">
+                        <p className="font-medium text-white">{j.patientName} - Dr. {j.doctorName}</p>
+                        <p className="text-rose-300">{j.lastError || "Unknown failure"}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">No failed samples.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {[
+                "ALL",
+                "PENDING",
+                "RETRY",
+                "PROCESSING",
+                "FAILED",
+                "SENT",
+                "CANCELLED",
+              ].map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setReminderFilter(f)}
+                  className={`px-2 py-1 rounded text-xs ${
+                    reminderFilter === f
+                      ? "bg-indigo-600 text-white"
+                      : "bg-white/10 text-slate-300 hover:bg-white/20"
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+
+            <div className="overflow-x-auto rounded-lg border border-white/10">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-white/5 text-slate-400">
+                  <tr>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Patient</th>
+                    <th className="px-3 py-2">Doctor</th>
+                    <th className="px-3 py-2">Due</th>
+                    <th className="px-3 py-2">Next Attempt</th>
+                    <th className="px-3 py-2">Retry</th>
+                    <th className="px-3 py-2">Last Error</th>
+                    <th className="px-3 py-2">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {reminderJobs.length === 0 ? (
+                    <tr>
+                      <td className="px-3 py-3 text-slate-500" colSpan={8}>
+                        No jobs for selected status.
+                      </td>
+                    </tr>
+                  ) : (
+                    reminderJobs.map((job) => (
+                      <tr key={job.id} className="hover:bg-white/5">
+                        <td className="px-3 py-2">
+                          <span className={`px-2 py-0.5 rounded-full ${statusClass(job.status)}`}>{job.status}</span>
+                        </td>
+                        <td className="px-3 py-2 text-white">{job.patientName || "-"}</td>
+                        <td className="px-3 py-2 text-slate-300">{job.doctorName || "-"}</td>
+                        <td className="px-3 py-2 text-slate-400">{fmt(job.dueAt)}</td>
+                        <td className="px-3 py-2 text-slate-400">{fmt(job.nextAttemptAt)}</td>
+                        <td className="px-3 py-2 text-slate-400">{job.retryCount ?? 0}</td>
+                        <td className="px-3 py-2 text-rose-300 max-w-70 truncate">{job.lastError || "-"}</td>
+                        <td className="px-3 py-2">
+                          <button
+                            onClick={() => retryJob(job.id)}
+                            disabled={retryingJobId === job.id || job.status === "SENT" || job.status === "CANCELLED"}
+                            className="px-2 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40"
+                          >
+                            {retryingJobId === job.id ? "Retrying..." : "Retry"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <p className="text-xs text-slate-500">
+              Retention policy: sent {reminderDashboard?.retentionPolicy?.sentDays ?? "-"} day(s), cancelled {reminderDashboard?.retentionPolicy?.cancelledDays ?? "-"} day(s).
+            </p>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -319,6 +601,11 @@ function HospitalsTab({ adminKey }) {
   const [expanded, setExpanded] = useState(null);
 
   const headers = { "X-Admin-Key": adminKey };
+  const toAssetUrl = (url) => {
+    if (!url) return "";
+    if (/^https?:\/\//i.test(url)) return url;
+    return `${API_BASE}${url.startsWith("/") ? "" : "/"}${url}`;
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -459,11 +746,11 @@ function HospitalsTab({ adminKey }) {
                     {h.registrationDocument ? (
                       <div className="space-y-2">
                         {h.registrationDocument.match(/\.(jpg|jpeg|png|gif|webp)$/i) ? (
-                          <img src={h.registrationDocument.startsWith('http') ? h.registrationDocument : `${API.replace('/api','')}${h.registrationDocument}`} alt="Registration doc" className="max-h-48 rounded-lg border border-white/10 object-contain" />
+                          <img src={toAssetUrl(h.registrationDocument)} alt="Registration doc" className="max-h-48 rounded-lg border border-white/10 object-contain" />
                         ) : h.registrationDocument.match(/\.pdf$/i) ? (
-                          <iframe src={h.registrationDocument.startsWith('http') ? h.registrationDocument : `${API.replace('/api','')}${h.registrationDocument}`} title="Registration doc" className="w-full h-48 rounded-lg border border-white/10" />
+                          <iframe src={toAssetUrl(h.registrationDocument)} title="Registration doc" className="w-full h-48 rounded-lg border border-white/10" />
                         ) : (
-                          <a href={h.registrationDocument.startsWith('http') ? h.registrationDocument : `${API.replace('/api','')}${h.registrationDocument}`} target="_blank" rel="noreferrer" className="text-indigo-400 hover:underline text-xs flex items-center gap-1"><ExternalLink size={12}/> Open Document</a>
+                          <a href={toAssetUrl(h.registrationDocument)} target="_blank" rel="noreferrer" className="text-indigo-400 hover:underline text-xs flex items-center gap-1"><ExternalLink size={12}/> Open Document</a>
                         )}
                         <p className="text-[10px] text-slate-500">Document verified: {h.documentVerified ? '✅ Yes' : '❌ No'}</p>
                       </div>
@@ -738,8 +1025,8 @@ export default function SuperAdminPage() {
         onAuthenticated={(k) => {
           setAdminKey(k);
           setAuthenticated(true);
-          axios
-            .get(`${API}/admin/stats`, { headers: { "X-Admin-Key": k } })
+          api
+            .get("/api/admin/stats", { headers: { "X-Admin-Key": k } })
             .then(({ data }) => setStats(data));
         }}
       />

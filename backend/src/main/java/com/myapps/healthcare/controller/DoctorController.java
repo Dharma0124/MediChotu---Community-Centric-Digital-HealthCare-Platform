@@ -6,6 +6,7 @@ import com.myapps.healthcare.model.*;
 import com.myapps.healthcare.repository.*;
 import com.myapps.healthcare.service.DoctorManagementService;
 import com.myapps.healthcare.service.NotificationService;
+import com.myapps.healthcare.service.ReminderJobService;
 import com.myapps.healthcare.service.SlotService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,7 @@ public class DoctorController {
     private final DoctorManagementService doctorManagementService;
     private final NotificationService notificationService;
     private final SlotService slotService;
+    private final ReminderJobService reminderJobService;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     private final com.myapps.healthcare.service.GeocodingService geocodingService;
 
@@ -241,6 +243,7 @@ public class DoctorController {
 
         appointment.setStatus(AppointmentStatus.CANCELLED);
         appointmentRepository.save(appointment);
+        reminderJobService.cancelAppointmentReminder(appointment.getId(), "Appointment cancelled by doctor");
 
         String bookingRef = appointment.getBookingId() != null ? " (" + appointment.getBookingId() + ")" : "";
         notificationService.notify(appointment.getPatientId(),

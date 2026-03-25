@@ -4,6 +4,7 @@ import com.myapps.healthcare.common.ResourceNotFoundException;
 import com.myapps.healthcare.model.*;
 import com.myapps.healthcare.repository.*;
 import com.myapps.healthcare.service.GeocodingService;
+import com.myapps.healthcare.service.ReminderJobService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +35,7 @@ public class AdminController {
     private final ReceptionistRepository receptionistRepository;
     private final AppointmentRepository appointmentRepository;
     private final GeocodingService geocodingService;
+    private final ReminderJobService reminderJobService;
 
     @Value("${medichotu.admin.secret-key:MediChotu-Admin-2026}")
     private String adminSecretKey;
@@ -335,6 +337,75 @@ public class AdminController {
         analytics.put("topSpecialties", topSpecialties);
         analytics.put("peakHours", peakHours);
         return ResponseEntity.ok(analytics);
+    }
+
+    // ==================== REMINDER OPS (Phase 2) ====================
+
+    /**
+     * Reminder worker metrics for monitoring dashboard.
+     */
+    @GetMapping("/reminders/metrics")
+    public ResponseEntity<?> reminderMetrics(@RequestHeader("X-Admin-Key") String adminKey) {
+        validateAdminKey(adminKey);
+        return ResponseEntity.ok(reminderJobService.getReminderMetrics());
+    }
+
+    /**
+     * Dashboard-ready reminder health payload with alerts and job samples.
+     */
+    @GetMapping("/reminders/dashboard")
+    public ResponseEntity<?> reminderDashboard(@RequestHeader("X-Admin-Key") String adminKey) {
+        validateAdminKey(adminKey);
+        return ResponseEntity.ok(reminderJobService.getReminderDashboard());
+    }
+
+    /**
+     * List reminder jobs for operations triage.
+     */
+    @GetMapping("/reminders/jobs")
+    public ResponseEntity<?> listReminderJobs(
+            @RequestHeader("X-Admin-Key") String adminKey,
+            @RequestParam(required = false) ReminderJobStatus status,
+            @RequestParam(defaultValue = "100") int limit) {
+        validateAdminKey(adminKey);
+        return ResponseEntity.ok(reminderJobService.listJobs(status, limit));
+    }
+
+    /**
+     * Retry one reminder job immediately (except SENT/CANCELLED).
+     */
+    @PostMapping("/reminders/jobs/{jobId}/retry")
+    public ResponseEntity<?> retryReminderJob(
+            @RequestHeader("X-Admin-Key") String adminKey,
+            @PathVariable String jobId) {
+        validateAdminKey(adminKey);
+        boolean queued = reminderJobService.retryJobById(jobId);
+        if (!queued) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "message", "Job cannot be retried or does not exist",
+                    "jobId", jobId
+            ));
+        }
+        return ResponseEntity.ok(Map.of(
+                "message", "Reminder job queued for retry",
+                "jobId", jobId
+        ));
+    }
+
+    /**
+     * Retry failed reminder jobs in bulk with a safety limit.
+     */
+    @PostMapping("/reminders/retry-failed")
+    public ResponseEntity<?> retryFailedReminderJobs(
+            @RequestHeader("X-Admin-Key") String adminKey,
+            @RequestParam(defaultValue = "100") int limit) {
+        validateAdminKey(adminKey);
+        int retried = reminderJobService.retryFailedJobs(limit);
+        return ResponseEntity.ok(Map.of(
+                "message", "Failed reminder jobs queued for retry",
+                "retriedCount", retried,
+                "limit", Math.max(1, Math.min(limit, 500))
+        ));
     }
 
     // ==================== DTO ====================

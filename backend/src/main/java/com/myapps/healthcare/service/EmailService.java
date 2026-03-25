@@ -270,6 +270,63 @@ public class EmailService {
     }
 
     /**
+     * Send appointment booked acknowledgement email to patient.
+     * This is sent immediately after booking with PENDING status details.
+     */
+    @Async
+    public void sendAppointmentBookedEmail(String toEmail, String patientName, String doctorName,
+                                            String date, String time, String bookingId) {
+        String safePatientName = escapeHtml(patientName);
+        String safeDoctorName = escapeHtml(doctorName);
+        String safeDate = escapeHtml(date);
+        String safeTime = escapeHtml(time);
+        String safeBookingId = escapeHtml(bookingId != null ? bookingId : "N/A");
+
+        String subject = "🗓️ Appointment Booked — Dr. " + safeDoctorName + " on " + safeDate;
+        String htmlBody = """
+            <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 0; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+                <div style="background: linear-gradient(135deg, #2563eb, #4f46e5); padding: 25px; text-align: center;">
+                    <h1 style="color: white; margin: 0; font-size: 22px;">🤖 MediChotu</h1>
+                    <p style="color: rgba(255,255,255,0.85); font-size: 12px; margin-top: 4px;">Appointment Booked</p>
+                </div>
+                <div style="padding: 25px;">
+                    <p style="color: #334155; font-size: 16px;">Hello, <strong>%s</strong> 👋</p>
+                    <p style="color: #64748b; font-size: 14px;">Your appointment request has been booked successfully. Here are your details:</p>
+
+                    <div style="background: #eff6ff; border-radius: 10px; padding: 20px; margin: 15px 0; border-left: 4px solid #2563eb;">
+                        <table style="font-size: 14px; color: #334155;">
+                            <tr>
+                                <td style="padding: 6px 15px 6px 0; color: #94a3b8; font-weight: 500;">Booking ID</td>
+                                <td style="padding: 6px 0; font-weight: 600; font-family: monospace;">%s</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 6px 15px 6px 0; color: #94a3b8; font-weight: 500;">Doctor</td>
+                                <td style="padding: 6px 0; font-weight: 600;">Dr. %s</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 6px 15px 6px 0; color: #94a3b8; font-weight: 500;">Date</td>
+                                <td style="padding: 6px 0; font-weight: 600;">%s</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 6px 15px 6px 0; color: #94a3b8; font-weight: 500;">Time</td>
+                                <td style="padding: 6px 0; font-weight: 600;">%s</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 6px 15px 6px 0; color: #94a3b8; font-weight: 500;">Status</td>
+                                <td style="padding: 6px 0; font-weight: 600; color: #d97706;">⏳ PENDING CONFIRMATION</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <p style="color: #64748b; font-size: 13px;">You will receive another update once the doctor confirms your appointment.</p>
+                </div>
+            </div>
+        """.formatted(safePatientName, safeBookingId, safeDoctorName, safeDate, safeTime);
+
+        sendBrandedHtmlEmail(toEmail, subject, htmlBody);
+    }
+
+    /**
      * Send appointment cancellation email.
      */
     @Async
@@ -367,6 +424,49 @@ public class EmailService {
     }
 
     /**
+     * Send exact-time appointment reminder email for durable reminder worker.
+     * Kept synchronous so worker can retry on failure.
+     */
+    public void sendAppointmentTimeReminderEmail(String toEmail, String patientName, String doctorName, String date, String time) {
+        String safePatientName = escapeHtml(patientName);
+        String safeDoctorName = escapeHtml(doctorName);
+        String safeDate = escapeHtml(date);
+        String safeTime = escapeHtml(time);
+
+        String subject = "🔔 It's Time: Appointment with Dr. " + safeDoctorName;
+        String htmlBody = """
+            <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 0; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+                <div style="background: linear-gradient(135deg, #0f766e, #0ea5e9); padding: 25px; text-align: center;">
+                    <h1 style="color: white; margin: 0; font-size: 22px;">🤖 MediChotu</h1>
+                    <p style="color: rgba(255,255,255,0.85); font-size: 12px; margin-top: 4px;">Appointment Starting Reminder</p>
+                </div>
+                <div style="padding: 25px;">
+                    <p style="color: #334155; font-size: 16px;">Hello, <strong>%s</strong> 👋</p>
+                    <p style="color: #64748b; font-size: 14px;">Your appointment is scheduled now. Please be ready.</p>
+                    <div style="background: #f8fafc; border-radius: 10px; padding: 20px; margin: 15px 0; border-left: 4px solid #0ea5e9;">
+                        <table style="font-size: 14px; color: #334155;">
+                            <tr>
+                                <td style="padding: 6px 15px 6px 0; color: #94a3b8; font-weight: 500;">Doctor</td>
+                                <td style="padding: 6px 0; font-weight: 600;">Dr. %s</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 6px 15px 6px 0; color: #94a3b8; font-weight: 500;">Date</td>
+                                <td style="padding: 6px 0; font-weight: 600;">%s</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 6px 15px 6px 0; color: #94a3b8; font-weight: 500;">Time</td>
+                                <td style="padding: 6px 0; font-weight: 600;">%s</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        """.formatted(safePatientName, safeDoctorName, safeDate, safeTime);
+
+        sendBrandedHtmlEmail(toEmail, subject, htmlBody);
+    }
+
+    /**
      * Core method to send HTML emails via JavaMailSender.
      * Retries up to 3 times with exponential backoff on transient mail failures.
      */
@@ -384,6 +484,7 @@ public class EmailService {
             log.info("✅ Email sent successfully to: {}", to);
         } catch (MessagingException e) {
             log.error("❌ Failed to send email to: {} — {}", to, e.getMessage());
+            throw new RuntimeException("Failed to send email", e);
         }
     }
 

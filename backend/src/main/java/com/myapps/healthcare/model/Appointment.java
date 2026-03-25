@@ -21,7 +21,12 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Document(collection = "appointments")
 @CompoundIndexes({
-    @CompoundIndex(def = "{'doctorId': 1, 'appointmentDate': 1, 'appointmentTime': 1}", name = "idx_doctor_date_time"),
+    @CompoundIndex(
+            def = "{'doctorId': 1, 'appointmentDate': 1, 'appointmentTime': 1}",
+            name = "idx_doctor_date_time",
+            unique = true,
+            partialFilter = "{ 'status': { '$in': ['PENDING', 'CONFIRMED'] } }"
+    ),
     @CompoundIndex(def = "{'patientId': 1, 'status': 1}", name = "idx_patient_status"),
     @CompoundIndex(def = "{'doctorId': 1, 'appointmentDate': 1, 'bookingSource': 1, 'status': 1}", name = "idx_doctor_date_source_status"),
     @CompoundIndex(def = "{'followUpDate': 1, 'status': 1}", name = "idx_followup_status")

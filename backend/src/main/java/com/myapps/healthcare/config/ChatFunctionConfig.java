@@ -6,6 +6,7 @@ import com.myapps.healthcare.repository.DoctorRepository;
 import com.myapps.healthcare.repository.HospitalRepository;
 import com.myapps.healthcare.repository.NotificationRepository;
 import com.myapps.healthcare.repository.PatientRepository;
+import com.myapps.healthcare.service.ReminderJobService;
 import com.myapps.healthcare.service.SlotService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +39,7 @@ public class ChatFunctionConfig {
     private final AppointmentRepository appointmentRepository;
     private final NotificationRepository notificationRepository;
     private final SlotService slotService;
+    private final ReminderJobService reminderJobService;
 
     /** Get the email of the currently authenticated user (available on the request thread). */
     private String getAuthenticatedEmail() {
@@ -190,6 +192,7 @@ public class ChatFunctionConfig {
                 appointment.setStatus(AppointmentStatus.PENDING);
 
                 Appointment saved = appointmentRepository.save(appointment);
+                reminderJobService.upsertAppointmentReminder(saved);
 
                 Notification notif = Notification.builder()
                         .userId(patient.getId())

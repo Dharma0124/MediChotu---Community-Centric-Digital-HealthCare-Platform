@@ -53,7 +53,11 @@ function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/" element={<Navigate to="/login" replace />} />
-        <Route path="/super-admin" element={<SuperAdminPage />} />
+        <Route path="/super-admin" element={
+          <ProtectedRoute allowedRoles={['PATIENT', 'DOCTOR', 'RECEPTIONIST']}>
+            <SuperAdminPage />
+          </ProtectedRoute>
+        } />
 
         {/* Shared Authenticated Routes (any logged-in user) */}
         <Route path="/change-password" element={

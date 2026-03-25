@@ -37,6 +37,7 @@ public class AppointmentService {
     private final NotificationService notificationService;
     private final SlotService slotService;
     private final EmailService emailService;
+    private final ReminderJobService reminderJobService;
 
     @Transactional
     public Appointment book(String doctorId, String patientId,
@@ -83,10 +84,23 @@ public class AppointmentService {
 
         log.info("Appointment booked: {} (bookingId: {})", saved.getId(), bookingId);
 
+        reminderJobService.upsertAppointmentReminder(saved);
+
         notificationService.notify(doctor.getId(),
                 "New appointment request from " + patient.getFirstName() + " " +
                         patient.getLastName() + " on " + appointmentDate + " at " +
                         appointmentTime + " (Booking: " + bookingId + ")");
+
+        if (patient.getEmail() != null && !patient.getEmail().isBlank()) {
+            emailService.sendAppointmentBookedEmail(
+                patient.getEmail(),
+                patient.getFirstName() + " " + patient.getLastName(),
+                doctor.getFirstName() + " " + doctor.getLastName(),
+                String.valueOf(appointmentDate),
+                appointmentTime,
+                bookingId
+            );
+        }
 
         return saved;
     }
@@ -108,6 +122,7 @@ public class AppointmentService {
 
         appointment.setStatus(AppointmentStatus.CANCELLED);
         Appointment updated = appointmentRepository.save(appointment);
+        reminderJobService.cancelAppointmentReminder(appointment.getId(), "Appointment cancelled by patient");
 
         String bookingRef = appointment.getBookingId() != null ? " (Booking: " + appointment.getBookingId() + ")" : "";
         notificationService.notify(appointment.getPatientId(),
@@ -194,6 +209,7 @@ public class AppointmentService {
 
         oldAppointment.setStatus(AppointmentStatus.RESCHEDULED);
         appointmentRepository.save(oldAppointment);
+        reminderJobService.cancelAppointmentReminder(oldAppointment.getId(), "Appointment rescheduled");
 
         String newBookingId = slotService.generateBookingId();
         Appointment newAppointment = new Appointment();
@@ -222,6 +238,8 @@ public class AppointmentService {
         }
 
         log.info("Appointment rescheduled: {} -> {} (bookingId: {})", appointmentId, saved.getId(), newBookingId);
+
+        reminderJobService.upsertAppointmentReminder(saved);
 
         notificationService.notify(oldAppointment.getPatientId(),
                 "Your appointment with Dr. " + oldAppointment.getDoctorName() +
@@ -305,6 +323,7 @@ public class AppointmentService {
 
         appointment.setStatus(AppointmentStatus.CONFIRMED);
         Appointment updated = appointmentRepository.save(appointment);
+        reminderJobService.upsertAppointmentReminder(updated);
 
         String bookingRef = appointment.getBookingId() != null ? " (Booking: " + appointment.getBookingId() + ")" : "";
         notificationService.notify(appointment.getPatientId(),
@@ -351,6 +370,7 @@ public class AppointmentService {
         }
 
         Appointment updated = appointmentRepository.save(appointment);
+        reminderJobService.cancelAppointmentReminder(appointment.getId(), "Appointment marked completed");
 
         String followUpMsg = appointment.getFollowUpDate() != null
                 ? " Follow-up recommended on " + appointment.getFollowUpDate() + "."

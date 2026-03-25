@@ -34,3 +34,4 @@ build/
 
 ### Secrets — never commit profile-specific secrets ###
 src/main/resources/application-dev.properties
+

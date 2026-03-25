@@ -37,6 +37,7 @@ public class DoctorManagementService {
     private final NotificationService notificationService;
     private final SlotService slotService;
     private final EmailService emailService;
+    private final ReminderJobService reminderJobService;
     private final PasswordEncoder passwordEncoder;
 
     // ==================== CHECK-IN / CHECK-OUT ====================
@@ -260,6 +261,7 @@ public class DoctorManagementService {
             if (apt.getStatus() == AppointmentStatus.PENDING || apt.getStatus() == AppointmentStatus.CONFIRMED) {
                 apt.setStatus(AppointmentStatus.CANCELLED);
                 appointmentRepository.save(apt);
+                reminderJobService.cancelAppointmentReminder(apt.getId(), "Appointment cancelled due to doctor leave");
                 cancelledCount++;
 
                 String bookingRef = apt.getBookingId() != null ? " (" + apt.getBookingId() + ")" : "";
@@ -333,6 +335,7 @@ public class DoctorManagementService {
         appointment.setStatus(AppointmentStatus.CONFIRMED);
 
         Appointment saved = appointmentRepository.save(appointment);
+        reminderJobService.upsertAppointmentReminder(saved);
 
         // Notify doctor of walk-in appointment (CONFIRMED immediately)
         notificationService.notify(doctor.getId(),
