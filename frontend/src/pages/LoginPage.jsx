@@ -5,6 +5,53 @@ import { Mail, Lock, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import './LoginBot.css'; 
 
 export default function LoginPage() {
+  const wrapBubbleText = (text, maxCharsPerLine = 15) => {
+    if (!text) return '';
+
+    const wrapParagraph = (paragraph) => {
+      const words = paragraph.trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return '';
+
+      const lines = [];
+      let currentLine = '';
+
+      words.forEach((originalWord) => {
+        let word = originalWord;
+
+        while (word.length > maxCharsPerLine) {
+          if (currentLine) {
+            lines.push(currentLine);
+            currentLine = '';
+          }
+          lines.push(word.slice(0, maxCharsPerLine));
+          word = word.slice(maxCharsPerLine);
+        }
+
+        if (!word.length) return;
+
+        if (!currentLine) {
+          currentLine = word;
+          return;
+        }
+
+        if ((currentLine.length + 1 + word.length) <= maxCharsPerLine) {
+          currentLine = `${currentLine} ${word}`;
+        } else {
+          lines.push(currentLine);
+          currentLine = word;
+        }
+      });
+
+      if (currentLine) lines.push(currentLine);
+      return lines.join('\n');
+    };
+
+    return text
+      .split('\n')
+      .map((paragraph) => wrapParagraph(paragraph))
+      .join('\n');
+  };
+
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -25,12 +72,14 @@ export default function LoginPage() {
   const [botState, setBotState] = useState('peeking'); 
   const [botMessage, setBotMessage] = useState("Hello! MediChotu Here.");
   const [showBubble, setShowBubble] = useState(true);
+  const [revealedMessage, setRevealedMessage] = useState('');
   
   const [position, setPosition] = useState({ x: 50, y: window.innerHeight - 340 });
   const [isDragging, setIsDragging] = useState(false);
   const dragOffset = useRef({ x: 0, y: 0 });
   const eyesRef = useRef(null);
   const botRef = useRef(null);
+  const revealTimeoutRef = useRef(null);
 
   useEffect(() => {
     const remembered = localStorage.getItem('rememberedEmail');
@@ -93,6 +142,47 @@ export default function LoginPage() {
     }, 12000);
     return () => clearInterval(interval);
   }, [botState]);
+
+  useEffect(() => {
+    if (!eyesRef.current) return;
+    if (botState === 'shy') {
+      eyesRef.current.style.transform = 'translate(0px, 0px)';
+    }
+  }, [botState]);
+
+  useEffect(() => {
+    if (revealTimeoutRef.current) {
+      clearTimeout(revealTimeoutRef.current);
+      revealTimeoutRef.current = null;
+    }
+
+    if (!showBubble) {
+      setRevealedMessage('');
+      return;
+    }
+
+    const message = wrapBubbleText(botMessage || '', 15);
+    setRevealedMessage('');
+    if (!message.length) return;
+
+    let index = 0;
+    const revealNext = () => {
+      index += 1;
+      setRevealedMessage(message.slice(0, index));
+      if (index < message.length) {
+          revealTimeoutRef.current = setTimeout(revealNext, 36);
+      }
+    };
+
+      revealTimeoutRef.current = setTimeout(revealNext, 120);
+
+    return () => {
+      if (revealTimeoutRef.current) {
+        clearTimeout(revealTimeoutRef.current);
+        revealTimeoutRef.current = null;
+      }
+    };
+  }, [botMessage, showBubble]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -243,7 +333,9 @@ export default function LoginPage() {
         onMouseDown={handleMouseDown}
         style={botState === 'minimized' ? {} : { left: `${position.x}px`, top: `${position.y}px` }}
       >
-        <div className={`speech-bubble ${showBubble ? 'visible' : ''}`}>{botMessage}</div>
+        <div className={`speech-bubble ${showBubble ? 'visible' : ''}`}>
+          {revealedMessage}
+        </div>
         
         <div className="medichotu">
           <div className="antenna"></div>
@@ -267,30 +359,6 @@ export default function LoginPage() {
                 <div className="steth-connector"></div>
                 <div className="steth-tube-down"></div>
                 <div className="steth-disc"></div>
-             </div>
-          </div>
-
-          <div className="arms-layer">
-             <div className="arm left-arm">
-                <div className="joint shoulder"></div>
-                <div className="limb upper-arm"></div>
-                <div className="joint elbow"></div>
-                <div className="limb forearm"></div>
-                <div className="hand">
-                    <div className="finger thumb"></div>
-                    <div className="finger f1"></div><div className="finger f2"></div><div className="finger f3"></div><div className="finger f4"></div>
-                </div>
-             </div>
-             
-             <div className="arm right-arm">
-                <div className="joint shoulder"></div>
-                <div className="limb upper-arm"></div>
-                <div className="joint elbow"></div>
-                <div className="limb forearm"></div>
-                <div className="hand">
-                    <div className="finger thumb"></div>
-                    <div className="finger f1"></div><div className="finger f2"></div><div className="finger f3"></div><div className="finger f4"></div>
-                </div>
              </div>
           </div>
 

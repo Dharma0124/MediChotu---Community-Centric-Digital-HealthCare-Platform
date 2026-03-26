@@ -275,44 +275,47 @@
 
 /* WAVING */
 .robot-wrapper.peeking .right-arm {
-  /* gentle shoulder lift only on right arm */
-  animation: shoulder-wave 1.2s ease-in-out infinite;
-  animation-delay: 0.6s; /* slight delay before starting */
+  /* raise from shoulder first, then wave from elbow */
+  transform: rotate(62deg) translate(6px, -8px);
+  animation: shoulder-wave 1.4s ease-in-out infinite;
+  animation-delay: 0.5s;
 }
 
 .robot-wrapper.peeking .right-arm .upper-arm {
-  /* upper arm subtle rotation only on right arm */
-  animation: upper-wave 1.2s ease-in-out infinite;
-  animation-delay: 0.6s;
-  transform-origin: top center;
+  transform: rotate(-8deg);
+  transform-origin: 50% 2px;
 }
 
 .robot-wrapper.peeking .right-arm .forearm {
-  /* forearm faster wave to simulate elbow only on right arm */
-  animation: fore-wave 0.6s ease-in-out infinite;
-  animation-delay: 0.9s; /* forearm starts slightly later for natural motion */
-  transform-origin: top center;
+  animation: fore-wave 0.65s ease-in-out infinite;
+  animation-delay: 0.75s;
+  transform-origin: 50% 2px;
 }
 
 @keyframes shoulder-wave {
-  0%,100% { transform: rotate(0deg); }
-  50% { transform: rotate(-6deg); }
-}
-@keyframes upper-wave {
-  0%,100% { transform: rotate(0deg); }
-  50% { transform: rotate(-25deg); }
+  0%,100% { transform: rotate(60deg) translate(6px, -8px); }
+  50% { transform: rotate(67deg) translate(9px, -10px); }
 }
 @keyframes fore-wave {
-  0% { transform: rotate(0deg); }
-  25% { transform: rotate(-40deg); }
-  50% { transform: rotate(0deg); }
-  75% { transform: rotate(20deg); }
-  100% { transform: rotate(0deg); }
+  0%, 100% { transform: rotate(-28deg); }
+  50% { transform: rotate(26deg); }
 }
 
 /* SHY */
 .robot-wrapper.shy .left-arm { transform: rotate(130deg) translate(25px, 0); }
 .robot-wrapper.shy .right-arm { transform: rotate(-130deg) translate(-25px, 0); }
+
+.robot-wrapper.shy .eyes-container {
+  transform: translate(0, 0) !important;
+}
+
+.robot-wrapper.shy .eye {
+  width: 16px;
+  height: 3px;
+  border-radius: 999px;
+  margin-top: 7px;
+  box-shadow: none;
+}
 
 /* WORKING */
 .robot-wrapper.working .left-arm { transform: rotate(40deg); }
@@ -332,16 +335,25 @@
 
 /* SPEECH BUBBLE */
 .speech-bubble {
-  position: absolute; top: -85px; right: -120px;
+  position: absolute; top: -84px; left: 200px;
   background: white; border: 3px solid var(--visor-black);
   padding: 12px; border-radius: 15px;
   color: var(--visor-black); font-weight: bold;
+  width: max-content;
+  min-width: 0;
+  max-width: 15ch;
+  white-space: pre;
+  direction: ltr;
+  text-align: left;
+  line-height: 1.25;
+  word-break: normal;
+  overflow-wrap: normal;
   opacity: 0; transform: scale(0); transition: 0.3s; z-index: 100;
   box-shadow: 4px 4px 0 rgba(0,0,0,0.1);
 }
 .speech-bubble.visible { opacity: 1; transform: scale(1); }
 .speech-bubble::after {
-  content: ''; position: absolute; bottom: -8px; left: 10px;
+  content: ''; position: absolute; bottom: -8px; left: 26px;
   border-left: 10px solid transparent; border-right: 10px solid transparent;
   border-top: 10px solid var(--visor-black);
 }
