@@ -4,13 +4,15 @@ import api from '../api';
 import { useNavigate } from 'react-router-dom';
 import SPECIALTIES from '../constants/specialties';
 import LocationPicker from '../components/LocationPicker';
+import { SkeletonLoader, SkeletonCard, SkeletonStats } from '../components/Skeleton';
+import { EmptyAppointments, EmptyDoctors, EmptyPatients } from '../components/EmptyState';
 import { 
   LayoutDashboard, UserPlus, Users, Calendar, 
   LogOut, Search, MapPin, Phone, Stethoscope, 
   ArrowLeft, Clock, Mail, ChevronRight, X, 
   Eye, EyeOff, HeartPulse, Pencil, Star, MessageSquare,
   Power, CalendarOff, Trash2, AlertCircle, Plus, CheckCircle, ClipboardList,
-  Building2, Upload, Save, ShieldCheck, Bell
+  Building2, Upload, Save, ShieldCheck, Bell, Menu
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -24,6 +26,7 @@ export default function ReceptionistDashboard() {
   // --- STATE MANAGEMENT ---
   const [activeTab, setActiveTab] = useState('doctors');
   const [adminProfile, setAdminProfile] = useState(null); 
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Mobile sidebar toggle 
   
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);

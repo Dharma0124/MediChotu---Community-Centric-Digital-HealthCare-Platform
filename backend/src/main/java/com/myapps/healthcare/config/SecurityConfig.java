@@ -33,9 +33,15 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        // Parse CORS origins and trim whitespace
+        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+            .map(String::trim)
+            .filter(s -> !s.isEmpty())
+            .toList();
+        configuration.setAllowedOrigins(origins);
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(List.of("*"));
+        configuration.setExposedHeaders(List.of("Authorization", "Content-Type"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L); // Cache preflight for 1 hour
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
@@ -66,34 +72,38 @@ public class SecurityConfig {
                 // 1. Allow Pre-flight checks
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 
-                // 2. Allow Authentication (Login, Register, Password Recovery)
+                // 2. Allow Actuator (Health checks for Render/Kubernetes)
+                .requestMatchers("/api/actuator/**").permitAll()
+                
+                // 3. Allow Authentication (Login, Register, Password Recovery)
                 .requestMatchers("/api/auth/login", "/api/auth/register/**").permitAll()
                 .requestMatchers("/api/auth/verify-email", "/api/auth/resend-verification").permitAll()
                 .requestMatchers("/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                 .requestMatchers("/api/auth/refresh", "/api/auth/logout").permitAll()
-                // 3. Allow Public Data (Hospitals, Doctors List)
+                
+                // 4. Allow Public Data (Hospitals, Doctors List)
                 .requestMatchers("/api/public/**").permitAll()
 
-                // 3a. File serving is public; upload requires auth
+                // 5. File serving is public; upload requires auth
                 .requestMatchers(HttpMethod.GET, "/api/files/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/files/upload").authenticated()
                 
-                // 3b. Profile pictures - public GET access for frontend display
+                // 6. Profile pictures - public GET access for frontend display
                 .requestMatchers(HttpMethod.GET, "/api/uploads/profile-pictures/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/uploads/**").authenticated()
                 
-                // 3c. Admin endpoints: require JWT auth + X-Admin-Key header in controller
+                // 7. Admin endpoints: require JWT auth + X-Admin-Key header in controller
                 .requestMatchers("/api/admin/**").authenticated()
                 
-                // 4. Allow Error Page
+                // 8. Allow Error Page
                 .requestMatchers("/error").permitAll()
                 
-                // 5. Role-based access control — strict per resource
+                // 9. Role-based access control — strict per resource
                 .requestMatchers("/api/hospital/**").hasRole("RECEPTIONIST")
                 .requestMatchers("/api/doctor/**").hasRole("DOCTOR")
                 .requestMatchers("/api/patient/**").hasRole("PATIENT")
 
-                // 6. Appointments — only PATIENT can book/cancel/reschedule; DOCTOR/RECEPTIONIST can confirm/complete
+                // 10. Appointments — only PATIENT can book/cancel/reschedule; DOCTOR/RECEPTIONIST can confirm/complete
                 .requestMatchers(HttpMethod.POST, "/api/appointments/book").hasRole("PATIENT")
                 .requestMatchers(HttpMethod.PUT, "/api/appointments/*/cancel").hasRole("PATIENT")
                 .requestMatchers(HttpMethod.PUT, "/api/appointments/*/reschedule").hasRole("PATIENT")
@@ -102,17 +112,17 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/appointments/*/complete").hasAnyRole("DOCTOR", "RECEPTIONIST")
                 .requestMatchers(HttpMethod.GET, "/api/appointments/doctor/**").hasAnyRole("DOCTOR", "RECEPTIONIST")
 
-                // 7. Reviews — patients submit, anyone authenticated can view
+                // 11. Reviews — patients submit, anyone authenticated can view
                 .requestMatchers(HttpMethod.POST, "/api/reviews/add").hasRole("PATIENT")
                 .requestMatchers(HttpMethod.GET, "/api/reviews/**").authenticated()
 
-                // 8. Chat — only patients
+                // 12. Chat — only patients
                 .requestMatchers("/api/chat/**").hasRole("PATIENT")
 
-                // 9. Notifications — must be authenticated (ownership enforced in controller)
+                // 13. Notifications — must be authenticated (ownership enforced in controller)
                 .requestMatchers("/api/notifications/**").authenticated()
                 
-                // 10. Everything else requires a valid Token
+                // 14. Everything else requires a valid Token
                 .anyRequest().authenticated()
             )
             .addFilterBefore(rateLimitingFilter, UsernamePasswordAuthenticationFilter.class)

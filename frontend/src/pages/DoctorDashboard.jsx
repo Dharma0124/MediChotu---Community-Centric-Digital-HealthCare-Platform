@@ -7,10 +7,12 @@ import {
   User, Mail, Phone, MapPin, HeartPulse, X, CheckCircle, ShieldAlert, Building2,
   Bell, Check, Star, MessageSquare, Search, Filter, TrendingUp,
   UserPlus, Users, Pencil, XCircle, ClipboardList,
-  Power, CalendarOff, Trash2, AlertCircle, Plus, Camera
+  Power, CalendarOff, Trash2, AlertCircle, Plus, Camera, Menu
 } from 'lucide-react';
 import ProfilePictureUpload from '../components/ProfilePictureUpload';
 import LocationPicker from '../components/LocationPicker';
+import { SkeletonLoader, SkeletonCard, SkeletonStats } from '../components/Skeleton';
+import { EmptyAppointments, EmptyNotifications } from '../components/EmptyState';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
@@ -30,6 +32,7 @@ export default function DoctorDashboard() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [appointmentFilter, setAppointmentFilter] = useState('ALL');
   const [appointmentSearch, setAppointmentSearch] = useState('');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Mobile sidebar toggle
 
   // Modal State for Schedule Editing
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
@@ -554,16 +557,43 @@ export default function DoctorDashboard() {
   };
   const CHART_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#a855f7'];
 
-  return (
     <div className="min-h-screen bg-slate-50 flex">
       
+      {/* Mobile Menu Button */}
+      <button
+        onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+        className="md:hidden fixed top-4 left-4 z-30 p-2 bg-white rounded-lg shadow-md hover:bg-slate-100"
+      >
+        <Menu size={24} className="text-slate-600" />
+      </button>
+
+      {/* Mobile Overlay */}
+      {isSidebarOpen && (
+        <div
+          onClick={() => setIsSidebarOpen(false)}
+          className="fixed inset-0 bg-black/50 md:hidden z-10"
+        />
+      )}
+      
       {/* --- SIDEBAR --- */}
-      <div className="w-64 bg-slate-900 text-white min-h-screen fixed left-0 top-0 p-4 flex flex-col z-20">
-        <div className="mb-8 px-2">
-            <div className="flex items-center gap-2 text-orange-500 mb-4">
-                <HeartPulse size={20} />
-                <span className="font-bold text-lg tracking-wider uppercase">MediChotu</span>
+      <div className={`w-64 bg-slate-900 text-white min-h-screen fixed left-0 top-0 p-4 flex flex-col z-20 transform transition-transform duration-300 ${
+        isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+      }`}>
+        <div className="mb-8 px-2 flex justify-between items-start">
+            <div className="flex-1">
+                <div className="flex items-center gap-2 text-orange-500 mb-4">
+                    <HeartPulse size={20} />
+                    <span className="font-bold text-lg tracking-wider uppercase">MediChotu</span>
+                </div>
             </div>
+            {/* Close button for mobile */}
+            <button
+              onClick={() => setIsSidebarOpen(false)}
+              className="md:hidden p-1 hover:bg-slate-800 rounded"
+            >
+              <X size={20} />
+            </button>
+        </div>
             
             <div className="flex items-center gap-3 bg-slate-800/50 p-3 rounded-xl border border-slate-700 cursor-pointer hover:bg-slate-800/70 transition-colors relative group" onClick={handleOpenProfileModal}>
                 <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center font-bold text-white text-xl overflow-hidden flex-shrink-0 relative">
@@ -587,13 +617,13 @@ export default function DoctorDashboard() {
         </div>
 
         <nav className="space-y-2 flex-1">
-            <button onClick={() => setActiveTab('dashboard')}
+            <button onClick={() => { setActiveTab('dashboard'); setIsSidebarOpen(false); }}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                     activeTab === 'dashboard' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                 }`}>
                 <LayoutDashboard size={18} /> Dashboard
             </button>
-            <button onClick={() => setActiveTab('appointments')}
+            <button onClick={() => { setActiveTab('appointments'); setIsSidebarOpen(false); }}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                     activeTab === 'appointments' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                 }`}>
@@ -602,7 +632,7 @@ export default function DoctorDashboard() {
                     <span className="ml-auto bg-yellow-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">{pendingCount}</span>
                 )}
             </button>
-            <button onClick={() => setActiveTab('reviews')}
+            <button onClick={() => { setActiveTab('reviews'); setIsSidebarOpen(false); }}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                     activeTab === 'reviews' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                 }`}>
@@ -611,7 +641,7 @@ export default function DoctorDashboard() {
                     <span className="ml-auto text-[10px] text-slate-500">{avgRating.toFixed(1)} ★</span>
                 )}
             </button>
-            <button onClick={() => setActiveTab('leave')}
+            <button onClick={() => { setActiveTab('leave'); setIsSidebarOpen(false); }}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                     activeTab === 'leave' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                 }`}>
@@ -622,7 +652,7 @@ export default function DoctorDashboard() {
             </button>
             {/* Manage Clinic tab — only for INDIVIDUAL doctors */}
             {profile?.doctorType === 'INDIVIDUAL' && (
-            <button onClick={() => { setActiveTab('manage'); fetchMyPatients(); }}
+            <button onClick={() => { setActiveTab('manage'); setIsSidebarOpen(false); fetchMyPatients(); }}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                     activeTab === 'manage' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                 }`}>
@@ -639,7 +669,7 @@ export default function DoctorDashboard() {
       </div>
 
       {/* --- MAIN CONTENT --- */}
-      <main className="ml-64 p-8 w-full max-w-7xl mx-auto">
+      <main className="md:ml-64 p-4 md:p-8 w-full max-w-7xl mx-auto md:mt-0 mt-12">
         <header className="mb-8 flex items-start justify-between">
             <div>
               <h1 className="text-2xl font-bold text-slate-800">

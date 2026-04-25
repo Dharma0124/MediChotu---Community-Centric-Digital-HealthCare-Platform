@@ -40,10 +40,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (path.equals("/api/auth/change-password")) {
             return false;
         }
-        // Skip JWT for public endpoints (auth, public data, error, file serving)
+        // Skip JWT for public endpoints (auth, public data, actuator, error, file serving)
         return path.startsWith("/api/auth/")
             || path.startsWith("/api/public/")
+            || path.startsWith("/api/actuator/")
             || (request.getMethod().equals("GET") && path.startsWith("/api/files/"))
+            || (request.getMethod().equals("GET") && path.startsWith("/api/uploads/"))
             || path.equals("/error");
     }
 
