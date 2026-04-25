@@ -45,12 +45,5 @@ export default defineConfig({
         },
       },
     },
-    // Minify during build for production
-    minify: 'terser',
-    terserOptions: {
-      compress: {
-        drop_console: true, // Remove console.log in production
-      },
-    },
   },
 })

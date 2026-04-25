@@ -32,7 +32,6 @@ export default function DoctorDashboard() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [appointmentFilter, setAppointmentFilter] = useState('ALL');
   const [appointmentSearch, setAppointmentSearch] = useState('');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Mobile sidebar toggle
 
   // Modal State for Schedule Editing
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
@@ -557,43 +556,16 @@ export default function DoctorDashboard() {
   };
   const CHART_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#a855f7'];
 
+    return (
     <div className="min-h-screen bg-slate-50 flex">
       
-      {/* Mobile Menu Button */}
-      <button
-        onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-        className="md:hidden fixed top-4 left-4 z-30 p-2 bg-white rounded-lg shadow-md hover:bg-slate-100"
-      >
-        <Menu size={24} className="text-slate-600" />
-      </button>
-
-      {/* Mobile Overlay */}
-      {isSidebarOpen && (
-        <div
-          onClick={() => setIsSidebarOpen(false)}
-          className="fixed inset-0 bg-black/50 md:hidden z-10"
-        />
-      )}
-      
       {/* --- SIDEBAR --- */}
-      <div className={`w-64 bg-slate-900 text-white min-h-screen fixed left-0 top-0 p-4 flex flex-col z-20 transform transition-transform duration-300 ${
-        isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
-      }`}>
-        <div className="mb-8 px-2 flex justify-between items-start">
-            <div className="flex-1">
-                <div className="flex items-center gap-2 text-orange-500 mb-4">
-                    <HeartPulse size={20} />
-                    <span className="font-bold text-lg tracking-wider uppercase">MediChotu</span>
-                </div>
+      <div className="w-64 bg-slate-900 text-white min-h-screen fixed left-0 top-0 p-4 flex flex-col z-20">
+        <div className="mb-8 px-2">
+            <div className="flex items-center gap-2 text-orange-500 mb-4">
+                <HeartPulse size={20} />
+                <span className="font-bold text-lg tracking-wider uppercase">MediChotu</span>
             </div>
-            {/* Close button for mobile */}
-            <button
-              onClick={() => setIsSidebarOpen(false)}
-              className="md:hidden p-1 hover:bg-slate-800 rounded"
-            >
-              <X size={20} />
-            </button>
-        </div>
             
             <div className="flex items-center gap-3 bg-slate-800/50 p-3 rounded-xl border border-slate-700 cursor-pointer hover:bg-slate-800/70 transition-colors relative group" onClick={handleOpenProfileModal}>
                 <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center font-bold text-white text-xl overflow-hidden flex-shrink-0 relative">
@@ -2338,5 +2310,5 @@ export default function DoctorDashboard() {
       )}
 
     </div>
-  );
+    );
 }
