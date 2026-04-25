@@ -6,7 +6,7 @@ services:
     dockerfilePath: Dockerfile
     dockerfile:
       context: .
-    dockerCommand: /bin/sh -c 'java $JAVA_OPTS -Dserver.port=${PORT} -jar app.jar'
+    dockerCommand: /bin/sh -c 'java $JAVA_OPTS -Dserver.port=${PORT:-8080} -jar app.jar'
     
     # Auto-deploy on git push
     autoDeploy: true
@@ -17,8 +17,7 @@ services:
         value: prod
       - key: JAVA_OPTS
         value: -Xmx350m -Xms256m
-      - key: PORT
-        value: "8080"
+      # Note: Render provides PORT env var automatically, don't hardcode
       
       # MongoDB Atlas (set in Render dashboard)
       - key: MONGODB_URI
@@ -65,12 +64,10 @@ services:
     dockerfilePath: frontend/Dockerfile
     autoDeploy: true
     
-    # Environment for frontend
+    # Environment for frontend (set at build time)
     envVars:
-      - key: VITE_API_BASE_URL
-        value: https://medichotu-backend.onrender.com/api  # Update with actual backend URL
       - key: VITE_API_URL
-        value: https://medichotu-backend.onrender.com/api
+        value: https://medichotu-backend.onrender.com  # Backend service URL (without /api since it's in app)
 
 databases:
   # MongoDB Atlas is managed externally

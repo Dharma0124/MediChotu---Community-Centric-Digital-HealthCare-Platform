@@ -1,7 +1,10 @@
 import axios from 'axios';
 
+// Get API URL from environment, default to localhost for development
+const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080',
+  baseURL: apiUrl,
 });
 
 // Auto-attach Bearer token from localStorage

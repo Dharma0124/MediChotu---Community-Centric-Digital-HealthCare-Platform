@@ -11,7 +11,7 @@ RUN npm ci
 # Copy source code
 COPY . .
 
-# Build for production
+# Build for production (Vite uses VITE_* environment variables at build time)
 RUN npm run build
 
 # Stage 2: Serve with a lightweight Node server or nginx
@@ -26,6 +26,10 @@ COPY --from=builder /app/dist ./dist
 
 # Expose port (Render provides PORT env var)
 EXPOSE 5173
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:${PORT:-5173}/ || exit 1
 
 # Use PORT environment variable from Render, default to 5173
 CMD ["sh", "-c", "serve -s dist -l ${PORT:-5173}"]

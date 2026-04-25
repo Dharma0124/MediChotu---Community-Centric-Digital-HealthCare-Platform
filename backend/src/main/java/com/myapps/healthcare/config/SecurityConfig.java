@@ -82,6 +82,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/uploads/profile-pictures/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/uploads/**").authenticated()
                 
+                // 3c. Admin endpoints: require JWT auth + X-Admin-Key header in controller
+                .requestMatchers("/api/admin/**").authenticated()
+                
                 // 4. Allow Error Page
                 .requestMatchers("/error").permitAll()
                 
