@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
-import { User, Phone, Save, ArrowLeft, Mail, Calendar, Shield, Heart, AlertCircle, UserCheck, MapPin } from 'lucide-react';
+import { User, Phone, Save, ArrowLeft, Mail, Calendar, Shield, Heart, AlertCircle, UserCheck, MapPin, X, Camera } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import ProfilePictureUpload from '../components/ProfilePictureUpload';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
@@ -25,6 +26,9 @@ export default function SettingsPage() {
   });
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [profile, setProfile] = useState(null);
+  const [showProfilePictureUpload, setShowProfilePictureUpload] = useState(false);
+  const [userType, setUserType] = useState('patient'); // 'patient' or 'doctor'
 
   // Determine the correct dashboard route per role
   const getDashboardRoute = () => {
@@ -44,10 +48,13 @@ export default function SettingsPage() {
     const fetchProfile = async () => {
       try {
         const token = localStorage.getItem('token');
+        const userRole = localStorage.getItem('role') || 'PATIENT';
+        setUserType(userRole === 'DOCTOR' ? 'doctor' : 'patient');
         const response = await api.get(`${getProfileApi()}`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         const data = response.data;
+        setProfile(data);
         setFormData({
           firstName: data.firstName || '',
           lastName: data.lastName || '',
@@ -126,7 +133,64 @@ export default function SettingsPage() {
         )}
 
         {loading ? <p>Loading...</p> : (
-          <form onSubmit={handleUpdate} className="space-y-6">
+          <>
+            {/* Profile Picture Upload Modal */}
+            {showProfilePictureUpload && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+                  <div className="bg-blue-600 p-4 flex justify-between items-center text-white">
+                    <h3 className="font-bold text-lg">Update Profile Picture</h3>
+                    <button onClick={() => setShowProfilePictureUpload(false)}><X size={24} /></button>
+                  </div>
+                  <div className="p-6">
+                    <ProfilePictureUpload
+                      userType={userType}
+                      currentPictureUrl={profile?.profilePictureUrl}
+                      onUploadSuccess={(url) => {
+                        setProfile(prev => ({ ...prev, profilePictureUrl: url }));
+                        setShowProfilePictureUpload(false);
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Profile Picture Section */}
+            <div className="flex items-center gap-4 mb-8 pb-6 border-b border-gray-200">
+              <div className="relative group">
+                <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center font-bold text-2xl overflow-hidden text-blue-600">
+                  {profile?.profilePictureUrl ? (
+                    <img src={`${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/api/uploads/profile-pictures/${profile.profilePictureUrl}`} alt={profile?.firstName} className="w-full h-full object-cover" />
+                  ) : (
+                    profile?.firstName ? profile.firstName[0] : <User size={32} />
+                  )}
+                </div>
+                {canEdit && (
+                  <button
+                    onClick={() => setShowProfilePictureUpload(true)}
+                    className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <Camera size={24} className="text-white" />
+                  </button>
+                )}
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">{profile?.firstName} {profile?.lastName}</h3>
+                <p className="text-sm text-gray-500">{profile?.email}</p>
+                {canEdit && (
+                  <button
+                    onClick={() => setShowProfilePictureUpload(true)}
+                    className="text-xs text-blue-600 hover:text-blue-700 font-semibold mt-1 flex items-center gap-1"
+                  >
+                    <Camera size={12} /> Change Picture
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Profile Form */}
+            <form onSubmit={handleUpdate} className="space-y-6">
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
@@ -330,6 +394,7 @@ export default function SettingsPage() {
               </button>
             )}
           </form>
+          </>
         )}
       </div>
     </div>

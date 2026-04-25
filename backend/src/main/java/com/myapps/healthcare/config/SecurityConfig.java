@@ -77,9 +77,10 @@ public class SecurityConfig {
                 // 3a. File serving is public; upload requires auth
                 .requestMatchers(HttpMethod.GET, "/api/files/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/files/upload").authenticated()
-
-                // 3b. Admin endpoints: require JWT auth + X-Admin-Key header in controller
-                .requestMatchers("/api/admin/**").authenticated()
+                
+                // 3b. Profile pictures - public GET access for frontend display
+                .requestMatchers(HttpMethod.GET, "/api/uploads/profile-pictures/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/uploads/**").authenticated()
                 
                 // 4. Allow Error Page
                 .requestMatchers("/error").permitAll()

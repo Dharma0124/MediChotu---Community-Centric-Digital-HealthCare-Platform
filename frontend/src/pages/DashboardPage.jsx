@@ -14,6 +14,8 @@ import MapView from '../components/MapView';
 import HealthTips from '../components/HealthTips';
 import LocationSelector from '../components/LocationSelector';
 import BookingReceipt from '../components/BookingReceipt';
+import ProfilePictureImage from '../components/ProfilePictureImage';
+import ProfilePictureModal from '../components/ProfilePictureModal';
 
 
 export default function DashboardPage() {
@@ -84,6 +86,15 @@ export default function DashboardPage() {
   // --- Location Filter ---
   const [selectedCity, setSelectedCity] = useState(null); // null = show all
   const [allCities, setAllCities] = useState([]);
+
+  // --- Profile Picture Modal ---
+  const [showPictureModal, setShowPictureModal] = useState(false);
+  const [selectedDoctorForPreview, setSelectedDoctorForPreview] = useState(null);
+
+  const handleShowPicturePreview = (doctor) => {
+    setSelectedDoctorForPreview(doctor);
+    setShowPictureModal(true);
+  };
 
   // --- FETCH DATA ---
   useEffect(() => {
@@ -426,17 +437,7 @@ export default function DashboardPage() {
           <MapIcon size={20} /> Maps
         </button>
 
-        <div className="mt-auto pt-4 border-t space-y-2">
-          <button onClick={() => navigate('/settings')} className="flex items-center gap-3 p-3 text-gray-700 hover:bg-gray-100 w-full rounded-lg">
-            <Settings size={20} /> Settings
-          </button>
-          <button onClick={() => navigate('/help')} className="flex items-center gap-3 p-3 text-gray-700 hover:bg-gray-100 w-full rounded-lg">
-            <HelpCircle size={20} /> Help
-          </button>
-          <button onClick={handleLogout} className="flex items-center gap-3 p-3 text-red-600 hover:bg-red-50 w-full rounded-lg">
-            <LogOut size={20} /> Logout
-          </button>
-        </div>
+        <div className="mt-auto pt-4 border-t"></div>
       </nav>
     </div>
   );
@@ -569,20 +570,38 @@ export default function DashboardPage() {
           </h2>
           <div className="flex overflow-x-auto gap-4 pb-2">
             {liveDoctors.map(doc => (
-              <div key={doc.id} className="flex-shrink-0 bg-white rounded-xl p-4 shadow-sm border border-green-100 w-64">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center text-green-700 font-bold text-sm">
-                    {doc.firstName?.[0]}
+              <div key={doc.id} className="flex-shrink-0 bg-white rounded-xl shadow-md border border-green-200 w-80 hover:shadow-lg transition-shadow overflow-hidden">
+                {/* Profile Picture Section - Medium & Beautiful */}
+                <div 
+                  className="h-40 bg-gradient-to-br from-green-400 to-green-600 flex items-center justify-center relative cursor-pointer hover:opacity-90 transition-opacity"
+                  onClick={() => doc.profilePictureUrl && handleShowPicturePreview(doc)}
+                >
+                  <div className="w-24 h-24 rounded-full border-4 border-white shadow-lg overflow-hidden bg-white flex items-center justify-center">
+                    <ProfilePictureImage
+                      pictureId={doc.profilePictureUrl}
+                      firstName={doc.firstName}
+                      lastName={doc.lastName}
+                      className="w-full h-full object-cover"
+                      fallbackClass="w-full h-full flex items-center justify-center font-bold text-lg bg-gradient-to-br from-orange-400 to-red-500 text-white"
+                      onClick={() => doc.profilePictureUrl && handleShowPicturePreview(doc)}
+                    />
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-bold text-sm text-slate-800 truncate">Dr. {doc.firstName} {doc.lastName}</h4>
-                    <p className="text-xs text-green-600 font-medium">{doc.specialty}</p>
-                    {doc.checkedInAt && <p className="text-[10px] text-slate-400">In clinic since {new Date(doc.checkedInAt).toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit'})}</p>}
+                  {/* Live Badge */}
+                  <div className="absolute top-3 right-3 flex items-center gap-1 bg-white text-green-600 font-bold px-3 py-1 rounded-full text-sm shadow-md">
+                    <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" /> 
+                    LIVE
                   </div>
                 </div>
-                <button onClick={() => openBookingModal(doc)} className="mt-3 w-full bg-green-600 text-white py-1.5 rounded-lg text-xs font-bold hover:bg-green-700 transition-colors">
-                  Book Now
-                </button>
+
+                {/* Info Section */}
+                <div className="p-4">
+                  <h4 className="font-bold text-lg text-slate-800">Dr. {doc.firstName} {doc.lastName}</h4>
+                  <p className="text-sm text-green-600 font-medium mb-2">{doc.specialty}</p>
+                  {doc.checkedInAt && <p className="text-xs text-slate-500 mb-3">In clinic • {new Date(doc.checkedInAt).toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit'})}</p>}
+                  <button onClick={() => openBookingModal(doc)} className="w-full bg-green-600 text-white py-2 rounded-lg font-bold hover:bg-green-700 transition-colors">
+                    Book Now
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -619,37 +638,47 @@ export default function DashboardPage() {
             const avail = doctorAvailability[doc.id];
             const isLive = liveDoctors.some(ld => ld.id === doc.id);
             return (
-            <div key={doc.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
-               <div className="h-32 bg-gradient-to-r from-orange-400 to-red-500 relative">
-                 <div className="absolute -bottom-8 left-6 w-16 h-16 bg-white rounded-full p-1 shadow-md">
-                   <div className="w-full h-full bg-gray-200 rounded-full flex items-center justify-center text-gray-500 font-bold text-xl">{doc.firstName[0]}</div>
+            <div key={doc.id} className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden hover:shadow-xl transition-all hover:-translate-y-1 cursor-pointer">
+               <div className="h-40 bg-gradient-to-r from-orange-400 to-red-500 relative flex items-center justify-center">
+                 <div 
+                   className="w-20 h-20 bg-white rounded-full p-1 shadow-lg overflow-hidden flex items-center justify-center border-4 border-white hover:scale-105 transition-transform"
+                   onClick={() => doc.profilePictureUrl && handleShowPicturePreview(doc)}
+                 >
+                   <ProfilePictureImage
+                     pictureId={doc.profilePictureUrl}
+                     firstName={doc.firstName}
+                     lastName={doc.lastName}
+                     className="w-full h-full object-cover rounded-full"
+                     fallbackClass="w-full h-full flex items-center justify-center font-bold text-sm bg-gradient-to-br from-orange-400 to-red-500 text-white rounded-full"
+                     onClick={() => doc.profilePictureUrl && handleShowPicturePreview(doc)}
+                   />
                  </div>
                  {/* Live badge */}
                  {isLive && (
-                   <div className="absolute top-3 right-3 flex items-center gap-1 bg-green-500 text-white text-[10px] font-bold px-2 py-1 rounded-full">
-                     <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse"/> IN CLINIC
+                   <div className="absolute top-4 right-4 flex items-center gap-1 bg-green-500 text-white font-bold px-3 py-1 rounded-full text-sm shadow-lg">
+                     <span className="w-2 h-2 bg-white rounded-full animate-pulse"/> IN CLINIC
                    </div>
                  )}
                </div>
-               <div className="pt-10 px-6 pb-6">
+               <div className="pt-4 px-4 pb-4">
                  <h3 className="text-lg font-bold text-gray-900">Dr. {doc.firstName} {doc.lastName}</h3>
-                 <p className="text-orange-600 font-medium text-sm mb-2">{doc.specialty || 'General Physician'}</p>
+                 <p className="text-orange-600 font-medium text-xs mb-2">{doc.specialty || 'General Physician'}</p>
                  
                  {doc.doctorType === 'INDIVIDUAL' && (
-                   <div className="text-xs text-gray-600 mb-3 bg-blue-50 p-2 rounded">
-                     <p className="font-semibold text-blue-700">{doc.clinicName || 'Clinic'}</p>
-                     <p className="flex items-center gap-1"><MapPin size={12} /> {doc.clinicCity || doc.clinicAddress}</p>
+                   <div className="text-xs text-gray-600 mb-2 bg-blue-50 p-1.5 rounded-lg border border-blue-100">
+                     <p className="font-semibold text-blue-700 text-xs">{doc.clinicName || 'Clinic'}</p>
+                     <p className="flex items-center gap-1 text-xs"><MapPin size={10} /> {doc.clinicCity || doc.clinicAddress}</p>
                    </div>
                  )}
                  
                  {doc.doctorType === 'HOSPITAL' && (
-                   <div className="text-xs text-gray-600 mb-3 bg-green-50 p-2 rounded">
-                     <p className="font-semibold text-green-700">{doc.hospitalName || 'Hospital'}</p>
-                     <p className="flex items-center gap-1"><Building2 size={12} /> {doc.hospitalCity || doc.hospitalAddress}</p>
+                   <div className="text-xs text-gray-600 mb-2 bg-green-50 p-1.5 rounded-lg border border-green-100">
+                     <p className="font-semibold text-green-700 text-xs">{doc.hospitalName || 'Hospital'}</p>
+                     <p className="flex items-center gap-1 text-xs"><Building2 size={10} /> {doc.hospitalCity || doc.hospitalAddress}</p>
                    </div>
                  )}
                  
-                 <div className="flex items-center gap-4 text-sm text-gray-500 mb-2">
+                 <div className="flex items-center gap-2 text-xs text-gray-500 mb-2">
                     <div className="flex items-center gap-1">
                       <Star size={14} className={`${doctorRatings[doc.id] ? 'text-yellow-400 fill-yellow-400' : 'text-slate-300'}`} />
                       {doctorRatings[doc.id] ? doctorRatings[doc.id] : <span className="text-xs italic">New</span>}
@@ -659,7 +688,7 @@ export default function DashboardPage() {
 
                  {/* Availability badge */}
                  {avail && (
-                   <div className={`text-xs font-medium mb-3 px-2 py-1 rounded-lg inline-block ${
+                   <div className={`text-xs font-medium mb-2 px-2 py-1.5 rounded-lg inline-block text-xs ${
                      avail.availableToday ? 'bg-green-50 text-green-700 border border-green-200' : 
                      avail.nextAvailableDate ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                      'bg-red-50 text-red-600 border border-red-200'
@@ -672,7 +701,7 @@ export default function DashboardPage() {
                    </div>
                  )}
 
-                 <button onClick={() => openBookingModal(doc)} className="w-full bg-slate-900 text-white py-2 rounded-lg font-medium hover:bg-slate-800 transition-colors">Book Appointment</button>
+                 <button onClick={() => openBookingModal(doc)} className="w-full bg-gradient-to-r from-orange-500 to-red-500 text-white py-2 rounded-lg font-semibold text-sm hover:from-orange-600 hover:to-red-600 transition-all shadow-md">Book Now</button>
                </div>
             </div>
           )})}
@@ -1031,6 +1060,17 @@ export default function DashboardPage() {
           onClose={() => setReceiptAppointment(null)}
         />
       )}
+
+      {/* --- PROFILE PICTURE PREVIEW MODAL --- */}
+      <ProfilePictureModal
+        isOpen={showPictureModal}
+        pictureUrl={selectedDoctorForPreview?.profilePictureUrl ? 
+          `${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/api/uploads/profile-pictures/${selectedDoctorForPreview.profilePictureUrl}` 
+          : null}
+        pictureId={selectedDoctorForPreview?.profilePictureUrl}
+        doctorName={selectedDoctorForPreview ? `Dr. ${selectedDoctorForPreview.firstName} ${selectedDoctorForPreview.lastName}` : ''}
+        onClose={() => setShowPictureModal(false)}
+      />
     </div>
   );
 }

@@ -7,8 +7,9 @@ import {
   User, Mail, Phone, MapPin, HeartPulse, X, CheckCircle, ShieldAlert, Building2,
   Bell, Check, Star, MessageSquare, Search, Filter, TrendingUp,
   UserPlus, Users, Pencil, XCircle, ClipboardList,
-  Power, CalendarOff, Trash2, AlertCircle, Plus
+  Power, CalendarOff, Trash2, AlertCircle, Plus, Camera
 } from 'lucide-react';
+import ProfilePictureUpload from '../components/ProfilePictureUpload';
 import LocationPicker from '../components/LocationPicker';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -60,6 +61,7 @@ export default function DoctorDashboard() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [profileModalMode, setProfileModalMode] = useState('view'); // 'view' or 'edit'
   const [profileModalLoading, setProfileModalLoading] = useState(false);
+  const [showProfilePictureUpload, setShowProfilePictureUpload] = useState(false);
   const [editingProfile, setEditingProfile] = useState({
     // Personal & Professional
     firstName: '', lastName: '', specialty: '', contact: '', location: '', available: false,
@@ -563,10 +565,19 @@ export default function DoctorDashboard() {
                 <span className="font-bold text-lg tracking-wider uppercase">MediChotu</span>
             </div>
             
-            <div className="flex items-center gap-3 bg-slate-800/50 p-3 rounded-xl border border-slate-700 cursor-pointer hover:bg-slate-800/70 transition-colors" onClick={handleOpenProfileModal}>
-                <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center font-bold text-white text-xl">
-                    {/* Fallback to 'D' if name is missing */}
-                    {profile?.firstName ? profile.firstName[0] : 'D'}
+            <div className="flex items-center gap-3 bg-slate-800/50 p-3 rounded-xl border border-slate-700 cursor-pointer hover:bg-slate-800/70 transition-colors relative group" onClick={handleOpenProfileModal}>
+                <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center font-bold text-white text-xl overflow-hidden flex-shrink-0 relative">
+                    {profile?.profilePictureUrl ? (
+                        <img src={`${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/api/uploads/profile-pictures/${profile.profilePictureUrl}`} alt={`Dr. ${profile?.firstName}`} className="w-full h-full object-cover" />
+                    ) : (
+                        profile?.firstName ? profile.firstName[0] : 'D'
+                    )}
+                    <button
+                        onClick={(e) => { e.stopPropagation(); setShowProfilePictureUpload(true); }}
+                        className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                        <Camera size={14} className="text-white" />
+                    </button>
                 </div>
                 <div className="min-w-0">
                     <h1 className="text-sm font-bold truncate">Dr. {profile?.lastName || 'Doctor'}</h1>
@@ -1858,6 +1869,28 @@ export default function DoctorDashboard() {
                     </div>
                 </form>
             </div>
+        </div>
+      )}
+
+      {/* --- PROFILE PICTURE UPLOAD MODAL --- */}
+      {showProfilePictureUpload && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="bg-blue-600 p-4 flex justify-between items-center text-white">
+              <h3 className="font-bold text-lg">Update Profile Picture</h3>
+              <button onClick={() => setShowProfilePictureUpload(false)}><X size={24} /></button>
+            </div>
+            <div className="p-6">
+              <ProfilePictureUpload
+                userType="doctor"
+                currentPictureUrl={profile?.profilePictureUrl}
+                onUploadSuccess={(url) => {
+                  setProfile(prev => ({ ...prev, profilePictureUrl: url }));
+                  setShowProfilePictureUpload(false);
+                }}
+              />
+            </div>
+          </div>
         </div>
       )}
 

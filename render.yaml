@@ -1,0 +1,77 @@
+services:
+  - type: web
+    name: medichotu-backend
+    runtime: docker
+    region: ${REGION:-singapore}
+    dockerfilePath: Dockerfile
+    dockerfile:
+      context: .
+    dockerCommand: /bin/sh -c 'java $JAVA_OPTS -Dserver.port=${PORT} -jar app.jar'
+    
+    # Auto-deploy on git push
+    autoDeploy: true
+    
+    # Environment variables for production
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: JAVA_OPTS
+        value: -Xmx350m -Xms256m
+      - key: PORT
+        value: "8080"
+      
+      # MongoDB Atlas (set in Render dashboard)
+      - key: MONGODB_URI
+        sync: false  # Set manually in Render dashboard
+      - key: MONGODB_DATABASE
+        value: HealthCareDB
+      
+      # JWT Secret (set in Render dashboard)
+      - key: JWT_SECRET
+        sync: false
+      
+      # Gemini API (set in Render dashboard)
+      - key: GEMINI_API_KEY
+        sync: false
+      
+      # Email Service (set in Render dashboard)
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        value: noreply@medichotu.com
+      - key: MAIL_BRAND_NAME
+        value: MediChotu
+      
+      # Admin Secret (set in Render dashboard)
+      - key: ADMIN_SECRET_KEY
+        sync: false
+      
+      # CORS and Frontend URLs
+      - key: FRONTEND_URL
+        value: https://medichotu-frontend.onrender.com  # Update with actual URL
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://medichotu-frontend.onrender.com  # Update with actual URL
+      
+      # Logging
+      - key: LOG_LEVEL
+        value: INFO
+
+  - type: web
+    name: medichotu-frontend
+    runtime: docker
+    region: ${REGION:-singapore}
+    dockerfilePath: frontend/Dockerfile
+    autoDeploy: true
+    
+    # Environment for frontend
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://medichotu-backend.onrender.com/api  # Update with actual backend URL
+      - key: VITE_API_URL
+        value: https://medichotu-backend.onrender.com/api
+
+databases:
+  # MongoDB Atlas is managed externally
+  # Just ensure connectionString is set in backend environment variables

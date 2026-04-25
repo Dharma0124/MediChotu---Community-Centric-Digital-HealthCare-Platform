@@ -56,6 +56,7 @@ public class PublicController {
         response.setCheckedInAt(doc.getCheckedInAt() != null ? doc.getCheckedInAt().toString() : null);
         response.setLatitude(doc.getLatitude());
         response.setLongitude(doc.getLongitude());
+        response.setProfilePictureUrl(doc.getProfilePictureUrl());
 
         if (doc.getDoctorType() == com.myapps.healthcare.model.DoctorType.INDIVIDUAL) {
             response.setClinicName(doc.getClinicName());
@@ -336,5 +337,8 @@ public class PublicController {
         // Geo-coordinates for map view
         private Double latitude;
         private Double longitude;
+
+        // Profile picture
+        private String profilePictureUrl;
     }
 }

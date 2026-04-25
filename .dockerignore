@@ -1,0 +1,46 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Build artifacts
+target/
+build/
+dist/
+*.jar
+*.war
+*.ear
+
+# Dependencies
+node_modules/
+.maven/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Frontend dist (not needed for backend build)
+frontend/node_modules/
+frontend/dist/
+
+# Logs
+*.log
+logs/
+
+# OS
+Thumbs.db
+.Thumbs.db
+
+# Temporary files
+*.tmp
+temp/
+.cache/
