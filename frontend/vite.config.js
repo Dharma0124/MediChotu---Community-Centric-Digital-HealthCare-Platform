@@ -14,37 +14,7 @@ export default defineConfig({
     }
   },
   build: {
-    // Optimize chunk size and code-splitting
-    chunkSizeWarningLimit: 1000, // Increase warning threshold temporarily
-    rollupOptions: {
-      output: {
-        manualChunks: (id) => {
-          // Vendor chunks for better caching
-          if (id.includes('node_modules')) {
-            if (id.includes('react')) {
-              return 'react-vendor';
-            }
-            if (id.includes('react-router')) {
-              return 'router-vendor';
-            }
-            if (id.includes('axios')) {
-              return 'http-vendor';
-            }
-            if (id.includes('leaflet') || id.includes('react-leaflet')) {
-              return 'leaflet-vendor';
-            }
-            if (id.includes('recharts')) {
-              return 'charts-vendor';
-            }
-            if (id.includes('lucide-react')) {
-              return 'icons-vendor';
-            }
-            // All other vendor packages
-            return 'vendor-common';
-          }
-        },
-      },
-    },
+    // Keep default Vite chunking; custom manual chunking caused runtime issues in production
     // Use esbuild minifier to avoid extra terser dependency in CI/deploy
     minify: 'esbuild',
   },
