@@ -5,6 +5,18 @@ import { Mail, Lock, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import './LoginBot.css'; 
 
 export default function LoginPage() {
+  const getErrorMessage = (err, fallback) => {
+    const data = err?.response?.data;
+
+    if (typeof data === 'string') return data;
+    if (data && typeof data === 'object') {
+      return data.message || data.error || fallback;
+    }
+
+    if (err?.message && typeof err.message === 'string') return err.message;
+    return fallback;
+  };
+
   const wrapBubbleText = (text, maxCharsPerLine = 15) => {
     if (!text) return '';
 
@@ -241,13 +253,13 @@ export default function LoginPage() {
         setBotMessage("Email Not Verified!");
         setShowBubble(true);
         setTimeout(() => { setBotState('idle'); setShowBubble(false); }, 3000);
-        setError(err.response?.data?.message || 'Please verify your email address before logging in.');
+        setError(getErrorMessage(err, 'Please verify your email address before logging in.'));
       } else {
         setBotState('sad');
         setBotMessage("Login Failed!");
         setShowBubble(true);
         setTimeout(() => { setBotState('idle'); setShowBubble(false); }, 3000);
-        setError(err.response?.data?.message || err.response?.data || 'Invalid credentials.');
+        setError(getErrorMessage(err, 'Invalid credentials.'));
       }
     } finally {
       setLoading(false);
@@ -423,8 +435,8 @@ export default function LoginPage() {
 
               {error && (
                 <div className="p-3 bg-red-500/80 text-white text-sm rounded-lg text-center backdrop-blur-sm">
-                  {error}
-                  {error.includes('verify your email') && (
+                  {typeof error === 'string' ? error : String(error)}
+                  {String(error).includes('verify your email') && (
                     <div className="mt-3">
                       <button
                         type="button"
