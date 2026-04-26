@@ -74,7 +74,10 @@ export default function LoginPage() {
   const [showBubble, setShowBubble] = useState(true);
   const [revealedMessage, setRevealedMessage] = useState('');
   
-  const [position, setPosition] = useState({ x: 50, y: window.innerHeight - 340 });
+  const [position, setPosition] = useState(() => {
+    const initialY = typeof window !== 'undefined' ? window.innerHeight - 340 : 300;
+    return { x: 50, y: initialY };
+  });
   const [isDragging, setIsDragging] = useState(false);
   const dragOffset = useRef({ x: 0, y: 0 });
   const eyesRef = useRef(null);

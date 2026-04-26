@@ -49,9 +49,9 @@ services:
       
       # CORS and Frontend URLs
       - key: FRONTEND_URL
-        value: https://medichotu-frontend.onrender.com  # Update with actual URL
+        value: https://medi-chotu.vercel.app
       - key: CORS_ALLOWED_ORIGINS
-        value: https://medichotu-frontend.onrender.com  # Update with actual URL
+        value: https://medi-chotu.vercel.app,https://medi-chotu-community-centric-digital-healt-dharma0124s-projects.vercel.app
       
       # Logging
       - key: LOG_LEVEL
@@ -67,7 +67,7 @@ services:
     # Environment for frontend (set at build time)
     envVars:
       - key: VITE_API_URL
-        value: https://medichotu-backend.onrender.com  # Backend service URL (without /api since it's in app)
+        value: https://medichotu-community-centric-digital.onrender.com  # Backend service URL (without /api since it's in app)
 
 databases:
   # MongoDB Atlas is managed externally

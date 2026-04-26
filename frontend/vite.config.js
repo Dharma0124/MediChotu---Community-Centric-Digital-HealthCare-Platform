@@ -45,5 +45,7 @@ export default defineConfig({
         },
       },
     },
+    // Use esbuild minifier to avoid extra terser dependency in CI/deploy
+    minify: 'esbuild',
   },
 })
