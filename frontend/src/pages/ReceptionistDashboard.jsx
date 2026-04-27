@@ -4,8 +4,8 @@ import api from '../api';
 import { useNavigate } from 'react-router-dom';
 import SPECIALTIES from '../constants/specialties';
 import LocationPicker from '../components/LocationPicker';
-import { SkeletonLoader, SkeletonCard, SkeletonStats } from '../components/Skeleton';
 import { EmptyAppointments, EmptyDoctors, EmptyPatients } from '../components/EmptyState';
+import { InlineSpinner } from '../components/LoadingSpinner';
 import { 
   LayoutDashboard, UserPlus, Users, Calendar, 
   LogOut, Search, MapPin, Phone, Stethoscope, 
@@ -569,7 +569,7 @@ export default function ReceptionistDashboard() {
   );
 
   const DoctorDetailView = () => {
-    if (!doctorDetails.profile) return <div className="p-8 text-center">Loading Details...</div>;
+    if (!doctorDetails.profile) return <div className="p-8 flex items-center justify-center"><InlineSpinner message="Loading Doctor Details..." /></div>;
     const { profile, schedule, bookings, reviews } = doctorDetails;
 
     return (

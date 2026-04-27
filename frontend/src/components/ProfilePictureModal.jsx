@@ -34,7 +34,7 @@ export default function ProfilePictureModal({
       onClick={onClose}
     >
       <div 
-        className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-96 flex flex-col"
+        className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[85vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -49,7 +49,7 @@ export default function ProfilePictureModal({
         </div>
 
         {/* Image Container */}
-        <div className="flex-1 flex items-center justify-center bg-gray-50 overflow-auto">
+        <div className="flex-1 flex items-center justify-center bg-gray-50 overflow-auto min-h-[300px]">
           {imageError ? (
             <div className="flex flex-col items-center gap-3 text-red-600">
               <AlertCircle size={48} />
@@ -71,15 +71,15 @@ export default function ProfilePictureModal({
                 alt={doctorName}
                 onLoad={handleImageLoad}
                 onError={handleImageError}
-                className={`max-w-full max-h-full object-contain ${imageLoading ? 'hidden' : ''}`}
+                className={`max-w-full max-h-full object-scale-down p-8 ${imageLoading ? 'hidden' : ''}`}
               />
             </>
           )}
         </div>
 
         {/* Footer */}
-        <div className="p-6 border-t border-gray-200 text-center">
-          <p className="text-sm text-gray-600">ID: {pictureId}</p>
+        <div className="p-4 border-t border-gray-200 text-center bg-gray-50">
+          <p className="text-xs text-gray-500">Profile Picture Preview</p>
         </div>
       </div>
     </div>

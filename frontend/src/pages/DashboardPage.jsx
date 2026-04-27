@@ -16,6 +16,7 @@ import LocationSelector from '../components/LocationSelector';
 import BookingReceipt from '../components/BookingReceipt';
 import ProfilePictureImage from '../components/ProfilePictureImage';
 import ProfilePictureModal from '../components/ProfilePictureModal';
+import { DashboardSpinner } from '../components/LoadingSpinner';
 
 
 export default function DashboardPage() {
@@ -750,7 +751,7 @@ export default function DashboardPage() {
     </div>
   );
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50">Loading Dashboard...</div>;
+  if (loading) return <DashboardSpinner />;
 
   return (
     <div className="min-h-screen bg-gray-50">

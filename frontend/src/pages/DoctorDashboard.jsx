@@ -7,12 +7,13 @@ import {
   User, Mail, Phone, MapPin, HeartPulse, X, CheckCircle, ShieldAlert, Building2,
   Bell, Check, Star, MessageSquare, Search, Filter, TrendingUp,
   UserPlus, Users, Pencil, XCircle, ClipboardList,
-  Power, CalendarOff, Trash2, AlertCircle, Plus, Camera, Menu
+  Power, CalendarOff, Trash2, AlertCircle, Plus, Camera, Menu, Eye
 } from 'lucide-react';
 import ProfilePictureUpload from '../components/ProfilePictureUpload';
+import ProfilePictureModal from '../components/ProfilePictureModal';
 import LocationPicker from '../components/LocationPicker';
-import { SkeletonLoader, SkeletonCard, SkeletonStats } from '../components/Skeleton';
 import { EmptyAppointments, EmptyNotifications } from '../components/EmptyState';
+import { DashboardSpinner } from '../components/LoadingSpinner';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
@@ -64,6 +65,7 @@ export default function DoctorDashboard() {
   const [profileModalMode, setProfileModalMode] = useState('view'); // 'view' or 'edit'
   const [profileModalLoading, setProfileModalLoading] = useState(false);
   const [showProfilePictureUpload, setShowProfilePictureUpload] = useState(false);
+  const [showProfilePictureModal, setShowProfilePictureModal] = useState(false);
   const [editingProfile, setEditingProfile] = useState({
     // Personal & Professional
     firstName: '', lastName: '', specialty: '', contact: '', location: '', available: false,
@@ -520,7 +522,7 @@ export default function DoctorDashboard() {
     return counts.map((count, i) => ({ stars: `${i + 1}★`, count }));
   }, [reviews]);
 
-  if (loading) return <div className="p-10 text-center">Loading Dashboard...</div>;
+  if (loading) return <DashboardSpinner />;
 
   if (loadError) return (
     <div className="p-10 text-center">
@@ -570,15 +572,22 @@ export default function DoctorDashboard() {
             <div className="flex items-center gap-3 bg-slate-800/50 p-3 rounded-xl border border-slate-700 cursor-pointer hover:bg-slate-800/70 transition-colors relative group" onClick={handleOpenProfileModal}>
                 <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center font-bold text-white text-xl overflow-hidden flex-shrink-0 relative">
                     {profile?.profilePictureUrl ? (
-                        <img src={`${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/api/uploads/profile-pictures/${profile.profilePictureUrl}`} alt={`Dr. ${profile?.firstName}`} className="w-full h-full object-cover" />
+                        <img src={`${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/api/uploads/profile-pictures/${profile.profilePictureUrl}`} alt={`Dr. ${profile?.firstName}`} className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition-opacity" onClick={(e) => {
+                          e.stopPropagation();
+                          setShowProfilePictureModal(true);
+                        }} />
                     ) : (
                         profile?.firstName ? profile.firstName[0] : 'D'
                     )}
                     <button
-                        onClick={(e) => { e.stopPropagation(); setShowProfilePictureUpload(true); }}
-                        className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowProfilePictureUpload(true);
+                        }}
+                        className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
+                        title="Change profile picture"
                     >
-                        <Camera size={14} className="text-white" />
+                        <Camera size={12} className="text-white" />
                     </button>
                 </div>
                 <div className="min-w-0">
@@ -1876,7 +1885,7 @@ export default function DoctorDashboard() {
 
       {/* --- PROFILE PICTURE UPLOAD MODAL --- */}
       {showProfilePictureUpload && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
             <div className="bg-blue-600 p-4 flex justify-between items-center text-white">
               <h3 className="font-bold text-lg">Update Profile Picture</h3>
@@ -1895,6 +1904,14 @@ export default function DoctorDashboard() {
           </div>
         </div>
       )}
+
+      {/* --- PROFILE PICTURE PREVIEW MODAL --- */}
+      <ProfilePictureModal
+        isOpen={showProfilePictureModal}
+        pictureUrl={profile?.profilePictureUrl ? `${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/api/uploads/profile-pictures/${profile.profilePictureUrl}` : ''}
+        doctorName={`Dr. ${profile?.firstName} ${profile?.lastName}`}
+        onClose={() => setShowProfilePictureModal(false)}
+      />
 
       {/* --- DOCTOR PROFILE VIEW/EDIT MODAL --- */}
       {isProfileModalOpen && (
@@ -2027,6 +2044,32 @@ export default function DoctorDashboard() {
                                 </p>
                             </div>
                         )}
+                        
+                        {/* Profile Picture Upload Section */}
+                        <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                            <h4 className="text-sm font-semibold text-blue-900 mb-3 flex items-center gap-2">
+                                <Camera size={16} /> Profile Picture
+                            </h4>
+                            <div className="flex items-center gap-4">
+                                <div className="w-16 h-16 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg overflow-hidden flex-shrink-0">
+                                    {profile?.profilePictureUrl ? (
+                                        <img src={`${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/api/uploads/profile-pictures/${profile.profilePictureUrl}`} alt="Profile" className="w-full h-full object-cover" />
+                                    ) : (
+                                        profile?.firstName ? profile.firstName[0] : 'D'
+                                    )}
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowProfilePictureUpload(true);
+                                        setProfileModalMode('view');
+                                    }}
+                                    className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
+                                    <Camera size={14} /> Upload/Change Picture
+                                </button>
+                            </div>
+                            <p className="text-xs text-blue-600 mt-2">Upload a clear portrait photo for better visibility to patients.</p>
+                        </div>
                         
                         <div className="grid grid-cols-2 gap-4">
                             <div>

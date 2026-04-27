@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { MiniSpinner } from './LoadingSpinner';
 
 /**
  * Pagination component - supports both "Load More" button and page numbers
@@ -119,10 +120,10 @@ export function LoadMoreButton({
         className="px-6 py-2 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
       >
         {loading ? (
-          <>
-            <span className="animate-spin">⏳</span>
+          <span className="flex items-center gap-2">
+            <MiniSpinner size="sm" />
             Loading...
-          </>
+          </span>
         ) : (
           label
         )}

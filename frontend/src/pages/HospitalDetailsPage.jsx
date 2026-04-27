@@ -7,6 +7,7 @@ import {
   Calendar, Clock, X, ShieldCheck, Users, Heart, Navigation
 } from 'lucide-react';
 import BookingReceipt from '../components/BookingReceipt';
+import { PageSpinner } from '../components/LoadingSpinner';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -121,7 +122,7 @@ export default function HospitalDetailsPage() {
     }
   };
 
-  if (loading) return <div className="p-10 text-center">Loading...</div>;
+  if (loading) return <PageSpinner message="Loading Hospital Details" />;
   if (!hospital) return <div className="p-10 text-center">Hospital not found.</div>;
 
   return (

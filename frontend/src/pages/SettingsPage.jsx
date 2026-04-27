@@ -3,6 +3,7 @@ import api from '../api';
 import { User, Phone, Save, ArrowLeft, Mail, Calendar, Shield, Heart, AlertCircle, UserCheck, MapPin, X, Camera } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ProfilePictureUpload from '../components/ProfilePictureUpload';
+import { InlineSpinner } from '../components/LoadingSpinner';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
@@ -132,7 +133,7 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {loading ? <p>Loading...</p> : (
+        {loading ? <InlineSpinner message="Loading settings..." /> : (
           <>
             {/* Profile Picture Upload Modal */}
             {showProfilePictureUpload && (

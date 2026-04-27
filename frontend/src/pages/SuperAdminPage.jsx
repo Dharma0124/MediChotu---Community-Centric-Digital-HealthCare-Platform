@@ -32,6 +32,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   AreaChart, Area,
 } from "recharts";
+import { MiniSpinner } from "../components/LoadingSpinner";
 
 // api instance from ../api.js auto-attaches JWT Bearer token
 const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:8080/api").replace(/\/api\/?$/, "");
@@ -671,7 +672,7 @@ function HospitalsTab({ adminKey }) {
       </div>
 
       {loading ? (
-        <Loader />
+        <div className="flex items-center justify-center py-20"><MiniSpinner size="md" /></div>
       ) : filtered.length === 0 ? (
         <p className="text-slate-500">No hospitals found.</p>
       ) : (
@@ -832,7 +833,7 @@ function DoctorsTab({ adminKey }) {
       </div>
 
       {loading ? (
-        <Loader />
+        <div className="flex items-center justify-center py-20"><MiniSpinner size="md" /></div>
       ) : filtered.length === 0 ? (
         <p className="text-slate-500">No doctors found.</p>
       ) : (
@@ -963,10 +964,11 @@ function PatientsTab({ adminKey }) {
 /* ============================================================
    LOADER
    ============================================================ */
+/* Spinner replaced - use MiniSpinner from LoadingSpinner component */
 function Loader() {
   return (
     <div className="flex items-center justify-center py-20">
-      <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      <MiniSpinner size="md" />
     </div>
   );
 }
