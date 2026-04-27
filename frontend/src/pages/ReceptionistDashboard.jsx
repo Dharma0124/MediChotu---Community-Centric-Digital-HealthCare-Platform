@@ -496,7 +496,7 @@ export default function ReceptionistDashboard() {
   // --- RENDER HELPERS ---
 
   const Sidebar = () => (
-    <div className="w-64 bg-slate-900 text-white min-h-screen fixed left-0 top-0 p-4 flex flex-col z-20">
+    <div className={`w-64 bg-slate-900 text-white min-h-screen fixed left-0 top-0 p-4 flex flex-col transform transition-transform duration-300 ease-in-out md:translate-x-0 z-40 md:z-20 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
       
       {/* BRANDING HEADER */}
       <div className="mb-8 px-2">
@@ -520,21 +520,21 @@ export default function ReceptionistDashboard() {
 
       <nav className="space-y-1 flex-1">
         <button 
-          onClick={() => { setActiveTab('doctors'); setSelectedDoctorId(null); }}
+          onClick={() => { setActiveTab('doctors'); setSelectedDoctorId(null); setIsSidebarOpen(false); }}
           className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'doctors' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
         >
           <Users size={18} /> My Doctors
         </button>
         
         <button 
-          onClick={() => { setActiveTab('add-doctor'); setSelectedDoctorId(null); }}
+          onClick={() => { setActiveTab('add-doctor'); setSelectedDoctorId(null); setIsSidebarOpen(false); }}
           className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'add-doctor' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
         >
           <UserPlus size={18} /> Register Doctor
         </button>
         
         <button 
-          onClick={() => { setActiveTab('walk-in'); setSelectedDoctorId(null); }}
+          onClick={() => { setActiveTab('walk-in'); setSelectedDoctorId(null); setIsSidebarOpen(false); }}
           className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'walk-in' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
         >
           <ClipboardList size={18} /> Walk-In Booking
@@ -543,7 +543,7 @@ export default function ReceptionistDashboard() {
         <div className="mt-4 pt-4 border-t border-slate-700">
           <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-2 px-4">Hospital</p>
           <button 
-            onClick={() => { setActiveTab('settings'); setSelectedDoctorId(null); }}
+            onClick={() => { setActiveTab('settings'); setSelectedDoctorId(null); setIsSidebarOpen(false); }}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'settings' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
           >
             <Building2 size={18} /> Hospital Settings
@@ -868,12 +868,27 @@ export default function ReceptionistDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 pl-64">
+    <div className="min-h-screen bg-gray-50">
+      {/* Sidebar Overlay (mobile) */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
       <Sidebar />
       {/* Header with Notification Bell */}
-      <div className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-sm">
-        <div className="px-8 py-4 flex items-center justify-between">
-          <h1 className="text-xl font-bold text-gray-900">MediChotu Hospital</h1>
+      <div className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-sm md:ml-64">
+        <div className="px-4 md:px-8 py-4 flex items-center justify-between">
+          {/* Mobile Menu Button */}
+          <button
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            className="md:hidden p-2 hover:bg-slate-100 rounded-lg transition-colors -ml-2"
+            title="Toggle sidebar"
+          >
+            <Menu size={24} className="text-slate-600" />
+          </button>
+          <h1 className="text-xl font-bold text-gray-900 flex-1 md:flex-none">MediChotu Hospital</h1>
           <div className="flex items-center gap-4">
             {/* Notification Bell */}
             <div className="relative">
@@ -929,7 +944,7 @@ export default function ReceptionistDashboard() {
           </div>
         </div>
       </div>
-      <main className="p-8 max-w-7xl mx-auto">
+      <main className="md:ml-64 p-4 md:p-8 max-w-7xl mx-auto w-full">
         {selectedDoctorId ? (
             <DoctorDetailView />
         ) : (

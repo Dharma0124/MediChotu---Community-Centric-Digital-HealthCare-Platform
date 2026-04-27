@@ -89,13 +89,13 @@ export default function SettingsPage() {
     }
     try {
       const token = localStorage.getItem('token');
-      await api.put(`/api/patient/profile/update`, {
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        contactNumber: formData.contactNumber,
-        age: parseInt(formData.age) || 0,
-        dateOfBirth: formData.dateOfBirth || null,
-        gender: formData.gender,
+      const payload = {
+        firstName: formData.firstName || null,
+        lastName: formData.lastName || null,
+        contactNumber: formData.contactNumber || null,
+        age: formData.age ? parseInt(formData.age) : 0,
+        dateOfBirth: formData.dateOfBirth ? new Date(formData.dateOfBirth).toISOString().split('T')[0] : null,
+        gender: formData.gender || null,
         bloodGroup: formData.bloodGroup || null,
         allergies: formData.allergies || null,
         preExistingConditions: formData.preExistingConditions || null,
@@ -103,13 +103,15 @@ export default function SettingsPage() {
         emergencyContactNumber: formData.emergencyContactNumber || null,
         address: formData.address || null,
         city: formData.city || null
-      }, {
+      };
+      const response = await api.put(`/api/patient/profile/update`, payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setMessage('Profile updated successfully!');
       setTimeout(() => setMessage(''), 3000);
     } catch (err) {
-      setMessage('Failed to update profile.');
+      console.error('Profile update error:', err.response?.data || err.message);
+      setMessage(err.response?.data?.message || 'Failed to update profile. Please try again.');
     }
   };
 

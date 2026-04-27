@@ -31,6 +31,7 @@ export default function DoctorDashboard() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [appointmentFilter, setAppointmentFilter] = useState('ALL');
   const [appointmentSearch, setAppointmentSearch] = useState('');
 
@@ -560,9 +561,16 @@ export default function DoctorDashboard() {
 
     return (
     <div className="min-h-screen bg-slate-50 flex">
+      {/* Sidebar Overlay (mobile) */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
       
       {/* --- SIDEBAR --- */}
-      <div className="w-64 bg-slate-900 text-white min-h-screen fixed left-0 top-0 p-4 flex flex-col z-20">
+      <div className={`w-64 bg-slate-900 text-white min-h-screen fixed left-0 top-0 p-4 flex flex-col transform transition-transform duration-300 ease-in-out md:translate-x-0 z-40 md:z-20 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
         <div className="mb-8 px-2">
             <div className="flex items-center gap-2 text-orange-500 mb-4">
                 <HeartPulse size={20} />
@@ -650,9 +658,17 @@ export default function DoctorDashboard() {
       </div>
 
       {/* --- MAIN CONTENT --- */}
-      <main className="md:ml-64 p-4 md:p-8 w-full max-w-7xl mx-auto md:mt-0 mt-12">
-        <header className="mb-8 flex items-start justify-between">
-            <div>
+      <main className="w-full md:ml-64 p-4 md:p-8 flex flex-col">
+        <header className="mb-8 flex items-center justify-between sticky top-0 bg-white/80 backdrop-blur p-4 md:p-0 md:bg-transparent md:backdrop-blur-none -mx-4 md:mx-0 px-4 md:px-0 md:mb-8 md:relative">
+            {/* Mobile Menu Button */}
+            <button
+              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+              className="md:hidden p-2 hover:bg-slate-100 rounded-lg transition-colors -ml-2"
+              title="Toggle sidebar"
+            >
+              <Menu size={24} className="text-slate-600" />
+            </button>
+            <div className="flex-1 md:flex-none">
               <h1 className="text-2xl font-bold text-slate-800">
                 {activeTab === 'dashboard' ? 'My Dashboard' : activeTab === 'appointments' ? 'Appointments' : activeTab === 'reviews' ? 'Patient Reviews' : activeTab === 'leave' ? 'Leave Management' : 'Manage Clinic'}
               </h1>
@@ -670,7 +686,7 @@ export default function DoctorDashboard() {
               </p>
             </div>
             {/* Notification Bell */}
-            <div className="relative">
+            <div className="relative md:ml-auto">
               <button 
                 onClick={() => setShowNotifications(!showNotifications)}
                 className="relative p-2 rounded-full hover:bg-slate-100 transition-colors"
@@ -1604,6 +1620,33 @@ export default function DoctorDashboard() {
                             ))}
                         </select>
                     </div>
+
+                    {/* Personal Information */}
+                    <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg">
+                        <h4 className="text-sm font-bold text-blue-900 mb-3">Personal Information</h4>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">Date of Birth</label>
+                                <input type="date" value={editingProfile.dateOfBirth || ''}
+                                    onChange={(e) => setEditingProfile({...editingProfile, dateOfBirth: e.target.value})}
+                                    className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">Gender</label>
+                                <select value={editingProfile.gender || ''}
+                                    onChange={(e) => setEditingProfile({...editingProfile, gender: e.target.value})}
+                                    className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                                    <option value="">Select Gender</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Other">Other</option>
+                                    <option value="Prefer not to say">Prefer not to say</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
                     <div className="grid grid-cols-2 gap-4">
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">Contact Number</label>

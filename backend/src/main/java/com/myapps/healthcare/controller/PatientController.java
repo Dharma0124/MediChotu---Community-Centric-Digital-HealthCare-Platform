@@ -92,7 +92,7 @@ public class PatientController {
         @Size(max = 100) private String lastName;
         @Size(max = 15) private String contactNumber;
         private int age;
-        @Size(max = 10) private LocalDate dateOfBirth;  // NEW: Support dateOfBirth updates
+        private LocalDate dateOfBirth;  // NEW: Support dateOfBirth updates
         @Size(max = 20) private String gender;
         // Medical profile
         @Size(max = 10) private String bloodGroup;
