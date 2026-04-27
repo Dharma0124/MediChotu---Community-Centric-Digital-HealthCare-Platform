@@ -73,54 +73,55 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 
                 // 2. Allow Actuator (Health checks for Render/Kubernetes)
-                .requestMatchers("/api/actuator/**").permitAll()
+                // NOTE: context-path=/api is stripped before security filter, so no /api prefix
+                .requestMatchers("/actuator/**").permitAll()
                 
                 // 3. Allow Authentication (Login, Register, Password Recovery)
-                .requestMatchers("/api/auth/login", "/api/auth/register/**").permitAll()
-                .requestMatchers("/api/auth/verify-email", "/api/auth/resend-verification").permitAll()
-                .requestMatchers("/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
-                .requestMatchers("/api/auth/refresh", "/api/auth/logout").permitAll()
+                .requestMatchers("/auth/login", "/auth/register/**").permitAll()
+                .requestMatchers("/auth/verify-email", "/auth/resend-verification").permitAll()
+                .requestMatchers("/auth/forgot-password", "/auth/reset-password").permitAll()
+                .requestMatchers("/auth/refresh", "/auth/logout").permitAll()
                 
                 // 4. Allow Public Data (Hospitals, Doctors List)
-                .requestMatchers("/api/public/**").permitAll()
+                .requestMatchers("/public/**").permitAll()
 
                 // 5. File serving is public; upload requires auth
-                .requestMatchers(HttpMethod.GET, "/api/files/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/files/upload").authenticated()
+                .requestMatchers(HttpMethod.GET, "/files/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/files/upload").authenticated()
                 
                 // 6. Profile pictures - public GET access for frontend display
-                .requestMatchers(HttpMethod.GET, "/api/uploads/profile-pictures/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/uploads/**").authenticated()
+                .requestMatchers(HttpMethod.GET, "/uploads/profile-pictures/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/uploads/**").authenticated()
                 
                 // 7. Admin endpoints: require JWT auth + X-Admin-Key header in controller
-                .requestMatchers("/api/admin/**").authenticated()
+                .requestMatchers("/admin/**").authenticated()
                 
                 // 8. Allow Error Page
                 .requestMatchers("/error").permitAll()
                 
                 // 9. Role-based access control — strict per resource
-                .requestMatchers("/api/hospital/**").hasRole("RECEPTIONIST")
-                .requestMatchers("/api/doctor/**").hasRole("DOCTOR")
-                .requestMatchers("/api/patient/**").hasRole("PATIENT")
+                .requestMatchers("/hospital/**").hasRole("RECEPTIONIST")
+                .requestMatchers("/doctor/**").hasRole("DOCTOR")
+                .requestMatchers("/patient/**").hasRole("PATIENT")
 
                 // 10. Appointments — only PATIENT can book/cancel/reschedule; DOCTOR/RECEPTIONIST can confirm/complete
-                .requestMatchers(HttpMethod.POST, "/api/appointments/book").hasRole("PATIENT")
-                .requestMatchers(HttpMethod.PUT, "/api/appointments/*/cancel").hasRole("PATIENT")
-                .requestMatchers(HttpMethod.PUT, "/api/appointments/*/reschedule").hasRole("PATIENT")
-                .requestMatchers(HttpMethod.GET, "/api/appointments/patient/**").hasRole("PATIENT")
-                .requestMatchers(HttpMethod.PUT, "/api/appointments/*/confirm").hasAnyRole("DOCTOR", "RECEPTIONIST")
-                .requestMatchers(HttpMethod.PUT, "/api/appointments/*/complete").hasAnyRole("DOCTOR", "RECEPTIONIST")
-                .requestMatchers(HttpMethod.GET, "/api/appointments/doctor/**").hasAnyRole("DOCTOR", "RECEPTIONIST")
+                .requestMatchers(HttpMethod.POST, "/appointments/book").hasRole("PATIENT")
+                .requestMatchers(HttpMethod.PUT, "/appointments/*/cancel").hasRole("PATIENT")
+                .requestMatchers(HttpMethod.PUT, "/appointments/*/reschedule").hasRole("PATIENT")
+                .requestMatchers(HttpMethod.GET, "/appointments/patient/**").hasRole("PATIENT")
+                .requestMatchers(HttpMethod.PUT, "/appointments/*/confirm").hasAnyRole("DOCTOR", "RECEPTIONIST")
+                .requestMatchers(HttpMethod.PUT, "/appointments/*/complete").hasAnyRole("DOCTOR", "RECEPTIONIST")
+                .requestMatchers(HttpMethod.GET, "/appointments/doctor/**").hasAnyRole("DOCTOR", "RECEPTIONIST")
 
                 // 11. Reviews — patients submit, anyone authenticated can view
-                .requestMatchers(HttpMethod.POST, "/api/reviews/add").hasRole("PATIENT")
-                .requestMatchers(HttpMethod.GET, "/api/reviews/**").authenticated()
+                .requestMatchers(HttpMethod.POST, "/reviews/add").hasRole("PATIENT")
+                .requestMatchers(HttpMethod.GET, "/reviews/**").authenticated()
 
                 // 12. Chat — only patients
-                .requestMatchers("/api/chat/**").hasRole("PATIENT")
+                .requestMatchers("/chat/**").hasRole("PATIENT")
 
                 // 13. Notifications — must be authenticated (ownership enforced in controller)
-                .requestMatchers("/api/notifications/**").authenticated()
+                .requestMatchers("/notifications/**").authenticated()
                 
                 // 14. Everything else requires a valid Token
                 .anyRequest().authenticated()

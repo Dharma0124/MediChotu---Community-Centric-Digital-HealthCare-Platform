@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/chat")
+@RequestMapping("/chat")
 public class ChatController {
 
     private static final int MAX_HISTORY_MESSAGES = 20;

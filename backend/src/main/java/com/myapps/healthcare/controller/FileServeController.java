@@ -19,7 +19,7 @@ import java.io.InputStream;
  * No authentication required
  */
 @RestController
-@RequestMapping("/api/uploads")
+@RequestMapping("/uploads")
 @RequiredArgsConstructor
 @Slf4j
 public class FileServeController {

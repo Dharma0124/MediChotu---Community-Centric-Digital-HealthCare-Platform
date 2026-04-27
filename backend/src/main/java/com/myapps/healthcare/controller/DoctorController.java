@@ -30,7 +30,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/api/doctor")
+@RequestMapping("/doctor")
 @RequiredArgsConstructor
 @Slf4j
 public class DoctorController {

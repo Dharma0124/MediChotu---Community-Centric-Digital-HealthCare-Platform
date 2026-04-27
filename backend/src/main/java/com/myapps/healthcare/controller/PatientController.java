@@ -21,7 +21,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/patient")
+@RequestMapping("/patient")
 @RequiredArgsConstructor
 @Slf4j
 public class PatientController {

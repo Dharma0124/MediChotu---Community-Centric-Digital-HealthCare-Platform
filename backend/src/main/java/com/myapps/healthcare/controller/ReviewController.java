@@ -30,7 +30,7 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/reviews")
+@RequestMapping("/reviews")
 @RequiredArgsConstructor
 public class ReviewController {
 

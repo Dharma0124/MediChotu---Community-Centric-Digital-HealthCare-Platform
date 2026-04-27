@@ -25,7 +25,7 @@ import java.util.Optional;
  * Handles profile picture uploads and updates for Doctor & Patient
  */
 @RestController
-@RequestMapping("/api/profile")
+@RequestMapping("/profile")
 @RequiredArgsConstructor
 @Slf4j
 public class ProfileController {

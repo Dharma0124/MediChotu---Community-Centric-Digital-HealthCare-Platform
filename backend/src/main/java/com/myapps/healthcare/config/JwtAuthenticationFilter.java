@@ -37,15 +37,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getServletPath();
         // change-password requires a valid JWT — do NOT skip it
-        if (path.equals("/api/auth/change-password")) {
+        if (path.equals("/auth/change-password")) {
             return false;
         }
         // Skip JWT for public endpoints (auth, public data, actuator, error, file serving)
-        return path.startsWith("/api/auth/")
-            || path.startsWith("/api/public/")
-            || path.startsWith("/api/actuator/")
-            || (request.getMethod().equals("GET") && path.startsWith("/api/files/"))
-            || (request.getMethod().equals("GET") && path.startsWith("/api/uploads/"))
+        // NOTE: context-path=/api is stripped before filter, so no /api prefix
+        return path.startsWith("/auth/")
+            || path.startsWith("/public/")
+            || path.startsWith("/actuator/")
+            || (request.getMethod().equals("GET") && path.startsWith("/files/"))
+            || (request.getMethod().equals("GET") && path.startsWith("/uploads/"))
             || path.equals("/error");
     }
 

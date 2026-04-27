@@ -30,9 +30,10 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getServletPath();
-        return !path.equals("/api/auth/login")
-            && !path.startsWith("/api/auth/register")
-            && !path.equals("/api/auth/forgot-password");
+        // NOTE: context-path=/api is stripped before filter
+        return !path.equals("/auth/login")
+            && !path.startsWith("/auth/register")
+            && !path.equals("/auth/forgot-password");
     }
 
     @Override
@@ -68,8 +69,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     }
 
     private int getLimit(String path) {
-        if (path.equals("/api/auth/login")) return LOGIN_LIMIT;
-        if (path.startsWith("/api/auth/register")) return REGISTER_LIMIT;
+        if (path.equals("/auth/login")) return LOGIN_LIMIT;
+        if (path.startsWith("/auth/register")) return REGISTER_LIMIT;
         return FORGOT_PASSWORD_LIMIT; // forgot-password
     }
 

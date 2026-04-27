@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  * Usage: Pass header "X-Admin-Key: <secret>" with every request.
  */
 @RestController
-@RequestMapping("/api/admin")
+@RequestMapping("/admin")
 @RequiredArgsConstructor
 @Slf4j
 public class AdminController {
