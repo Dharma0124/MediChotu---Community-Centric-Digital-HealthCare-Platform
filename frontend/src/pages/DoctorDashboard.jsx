@@ -89,6 +89,7 @@ export default function DoctorDashboard() {
   const [quickRegForm, setQuickRegForm] = useState({ firstName: '', lastName: '', phone: '', email: '', age: '', gender: '' });
   const [quickRegLoading, setQuickRegLoading] = useState(false);
   const [showQuickReg, setShowQuickReg] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   // Complete-with-summary modal state
   const [completingAppt, setCompletingAppt] = useState(null);
@@ -685,56 +686,81 @@ export default function DoctorDashboard() {
                 }
               </p>
             </div>
-            {/* Notification Bell */}
-            <div className="relative md:ml-auto">
-              <button 
-                onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 rounded-full hover:bg-slate-100 transition-colors"
-              >
-                <Bell size={22} className="text-slate-600" />
-                {notifications.filter(n => !n.isRead).length > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold w-4.5 h-4.5 flex items-center justify-center rounded-full min-w-[18px] px-1">
-                    {notifications.filter(n => !n.isRead).length}
-                  </span>
-                )}
-              </button>
-              {showNotifications && (
-                <div className="absolute right-0 top-12 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 max-h-96 overflow-y-auto">
-                  <div className="p-3 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white rounded-t-xl">
-                    <h3 className="font-bold text-slate-800 text-sm">Notifications</h3>
-                    <div className="flex items-center gap-2">
-                      {notifications.filter(n => !n.isRead).length > 0 && (
-                        <button onClick={handleMarkAllNotificationsRead} className="text-[10px] font-semibold text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-2 py-0.5 rounded transition-colors">
-                          Mark all read
-                        </button>
-                      )}
-                      <button onClick={() => setShowNotifications(false)} className="text-slate-400 hover:text-slate-600"><X size={16}/></button>
-                    </div>
-                  </div>
-                  {notifications.length === 0 ? (
-                    <div className="p-6 text-center text-sm text-slate-400">No notifications</div>
-                  ) : (
-                    notifications.slice(0, 15).map(notif => (
-                      <div 
-                        key={notif.id} 
-                        onClick={() => !notif.isRead && handleMarkNotificationRead(notif.id)}
-                        className={`p-3 border-b border-slate-50 flex items-start gap-2 transition-colors ${
-                          notif.isRead ? 'opacity-60' : 'bg-blue-50/40 cursor-pointer hover:bg-blue-100/40'
-                        }`}
-                      >
-                        <div className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${notif.isRead ? 'bg-slate-300' : 'bg-blue-500 animate-pulse'}`} />
-                        <div className="flex-1 min-w-0">
-                          <p className={`text-xs ${notif.isRead ? 'text-slate-500' : 'text-slate-700 font-medium'}`}>{notif.message}</p>
-                          <p className="text-[10px] text-slate-400 mt-0.5">{notif.timestamp ? new Date(notif.timestamp).toLocaleString() : ''}</p>
-                        </div>
-                        {!notif.isRead && (
-                          <span className="flex-shrink-0 text-[9px] text-blue-500 font-bold mt-1">NEW</span>
-                        )}
-                      </div>
-                    ))
+            {/* Notification Bell + Profile Menu */}
+            <div className="flex items-center gap-2 md:ml-auto">
+              <div className="relative">
+                <button 
+                  onClick={() => setShowNotifications(!showNotifications)}
+                  className="relative p-2 rounded-full hover:bg-slate-100 transition-colors"
+                >
+                  <Bell size={22} className="text-slate-600" />
+                  {notifications.filter(n => !n.isRead).length > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold w-4.5 h-4.5 flex items-center justify-center rounded-full min-w-[18px] px-1">
+                      {notifications.filter(n => !n.isRead).length}
+                    </span>
                   )}
-                </div>
-              )}
+                </button>
+                {showNotifications && (
+                  <div className="absolute right-0 top-12 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 max-h-96 overflow-y-auto">
+                    <div className="p-3 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white rounded-t-xl">
+                      <h3 className="font-bold text-slate-800 text-sm">Notifications</h3>
+                      <div className="flex items-center gap-2">
+                        {notifications.filter(n => !n.isRead).length > 0 && (
+                          <button onClick={handleMarkAllNotificationsRead} className="text-[10px] font-semibold text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-2 py-0.5 rounded transition-colors">
+                            Mark all read
+                          </button>
+                        )}
+                        <button onClick={() => setShowNotifications(false)} className="text-slate-400 hover:text-slate-600"><X size={16}/></button>
+                      </div>
+                    </div>
+                    {notifications.length === 0 ? (
+                      <div className="p-6 text-center text-sm text-slate-400">No notifications</div>
+                    ) : (
+                      notifications.slice(0, 15).map(notif => (
+                        <div 
+                          key={notif.id} 
+                          onClick={() => !notif.isRead && handleMarkNotificationRead(notif.id)}
+                          className={`p-3 border-b border-slate-50 flex items-start gap-2 transition-colors ${
+                            notif.isRead ? 'opacity-60' : 'bg-blue-50/40 cursor-pointer hover:bg-blue-100/40'
+                          }`}
+                        >
+                          <div className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${notif.isRead ? 'bg-slate-300' : 'bg-blue-500 animate-pulse'}`} />
+                          <div className="flex-1 min-w-0">
+                            <p className={`text-xs ${notif.isRead ? 'text-slate-500' : 'text-slate-700 font-medium'}`}>{notif.message}</p>
+                            <p className="text-[10px] text-slate-400 mt-0.5">{notif.timestamp ? new Date(notif.timestamp).toLocaleString() : ''}</p>
+                          </div>
+                          {!notif.isRead && (
+                            <span className="flex-shrink-0 text-[9px] text-blue-500 font-bold mt-1">NEW</span>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+              {/* Mobile Profile Menu */}
+              <div className="relative">
+                <button
+                  onClick={() => setShowProfileMenu(!showProfileMenu)}
+                  className="md:hidden p-2 rounded-full hover:bg-slate-100 transition-colors"
+                >
+                  <User size={22} className="text-slate-600" />
+                </button>
+                {showProfileMenu && (
+                  <div className="absolute right-0 top-12 w-48 bg-white rounded-xl shadow-2xl border border-slate-200 z-50">
+                    <div className="p-3 border-b border-slate-100 bg-slate-50">
+                      <p className="font-semibold text-slate-800 text-sm">Dr. {profile?.lastName || 'Doctor'}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{profile?.specialty || 'Specialist'}</p>
+                    </div>
+                    <button onClick={() => { handleOpenProfileModal(); setShowProfileMenu(false); }} className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 font-medium transition-colors">
+                      <User size={16} /> Edit Profile
+                    </button>
+                    <button onClick={handleLogout} className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 font-medium transition-colors border-t border-slate-100">
+                      <LogOut size={16} /> Sign Out
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
         </header>
 
@@ -742,50 +768,34 @@ export default function DoctorDashboard() {
         {activeTab === 'dashboard' && (
         <>
         {/* Quick Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <p className="text-xs text-slate-500 uppercase font-medium">Today</p>
-                        <p className="text-2xl font-bold text-slate-800">{todayAppointments.length}</p>
-                    </div>
-                    <div className="w-10 h-10 bg-blue-50 rounded-full flex items-center justify-center">
-                        <Calendar size={20} className="text-blue-600" />
-                    </div>
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
+            <div className="bg-white p-3 sm:p-4 rounded-lg sm:rounded-xl shadow-sm border border-slate-200 flex flex-col items-center text-center">
+                <div className="w-8 h-8 bg-blue-50 rounded-full flex items-center justify-center mb-1">
+                    <Calendar size={16} className="text-blue-600" />
                 </div>
+                <p className="text-[10px] sm:text-xs text-slate-500 uppercase font-medium">Today</p>
+                <p className="text-lg sm:text-2xl font-bold text-slate-800">{todayAppointments.length}</p>
             </div>
-            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <p className="text-xs text-slate-500 uppercase font-medium">Pending</p>
-                        <p className="text-2xl font-bold text-yellow-600">{pendingCount}</p>
-                    </div>
-                    <div className="w-10 h-10 bg-yellow-50 rounded-full flex items-center justify-center">
-                        <Clock size={20} className="text-yellow-600" />
-                    </div>
+            <div className="bg-white p-3 sm:p-4 rounded-lg sm:rounded-xl shadow-sm border border-slate-200 flex flex-col items-center text-center">
+                <div className="w-8 h-8 bg-yellow-50 rounded-full flex items-center justify-center mb-1">
+                    <Clock size={16} className="text-yellow-600" />
                 </div>
+                <p className="text-[10px] sm:text-xs text-slate-500 uppercase font-medium">Pending</p>
+                <p className="text-lg sm:text-2xl font-bold text-yellow-600">{pendingCount}</p>
             </div>
-            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <p className="text-xs text-slate-500 uppercase font-medium">Completed</p>
-                        <p className="text-2xl font-bold text-green-600">{completedCount}</p>
-                    </div>
-                    <div className="w-10 h-10 bg-green-50 rounded-full flex items-center justify-center">
-                        <CheckCircle size={20} className="text-green-600" />
-                    </div>
+            <div className="bg-white p-3 sm:p-4 rounded-lg sm:rounded-xl shadow-sm border border-slate-200 flex flex-col items-center text-center">
+                <div className="w-8 h-8 bg-green-50 rounded-full flex items-center justify-center mb-1">
+                    <CheckCircle size={16} className="text-green-600" />
                 </div>
+                <p className="text-[10px] sm:text-xs text-slate-500 uppercase font-medium">Done</p>
+                <p className="text-lg sm:text-2xl font-bold text-green-600">{completedCount}</p>
             </div>
-            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <p className="text-xs text-slate-500 uppercase font-medium">Rating</p>
-                        <p className="text-2xl font-bold text-yellow-500">{avgRating > 0 ? avgRating.toFixed(1) : '—'}</p>
-                    </div>
-                    <div className="w-10 h-10 bg-yellow-50 rounded-full flex items-center justify-center">
-                        <Star size={20} className="text-yellow-500" />
-                    </div>
+            <div className="bg-white p-3 sm:p-4 rounded-lg sm:rounded-xl shadow-sm border border-slate-200 flex flex-col items-center text-center">
+                <div className="w-8 h-8 bg-yellow-50 rounded-full flex items-center justify-center mb-1">
+                    <Star size={16} className="text-yellow-500" />
                 </div>
+                <p className="text-[10px] sm:text-xs text-slate-500 uppercase font-medium">Rating</p>
+                <p className="text-lg sm:text-2xl font-bold text-yellow-500">{avgRating > 0 ? avgRating.toFixed(1) : '—'}</p>
             </div>
         </div>
 

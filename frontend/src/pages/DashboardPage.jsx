@@ -302,6 +302,14 @@ export default function DashboardPage() {
       setReviewingAppointment(null);
       setReviewRating(0);
       setReviewComment('');
+      // Refetch doctor ratings to show updated average
+      try {
+        const token = localStorage.getItem('token');
+        const ratingsRes = await api.get(`/api/reviews/ratings`, { headers: { Authorization: `Bearer ${token}` } });
+        setDoctorRatings(ratingsRes.data);
+      } catch (err) {
+        console.error('Failed to refetch ratings:', err);
+      }
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.message || 'Failed to submit review.');
@@ -440,7 +448,7 @@ export default function DashboardPage() {
     
     return (
     <div 
-      className={`fixed md:relative inset-y-0 left-0 z-40 bg-white border-r border-gray-200 transform transition-all duration-300 ease-in-out flex flex-col ${
+      className={`fixed md:relative top-0 left-0 h-screen z-40 bg-white border-r border-gray-200 transform transition-all duration-300 ease-in-out flex flex-col ${
         isExpanded ? 'w-64 shadow-xl md:shadow-sm' : 'w-20 shadow-md md:shadow-none'
       } ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       onMouseEnter={() => setIsSidebarHovered(true)}
@@ -460,7 +468,7 @@ export default function DashboardPage() {
         )}
       </div>
       
-      <nav className="flex flex-col flex-1 p-3 space-y-1 overflow-y-auto">
+      <nav className="flex flex-col flex-shrink-0 p-3 space-y-1">
         
         {/* PRIMARY NAVIGATION */}
         <div>
@@ -542,8 +550,8 @@ export default function DashboardPage() {
         </div>
       </nav>
 
-      {/* BOTTOM SECTION - ALWAYS VISIBLE */}
-      <div className="flex-shrink-0 border-t border-gray-200 bg-white p-3 space-y-1">
+      {/* BOTTOM SECTION - ALWAYS AT BOTTOM */}
+      <div className="flex-shrink-0 border-t border-gray-200 bg-white p-3 space-y-1 mt-auto">
         <button 
           onClick={() => navigate('/help')} 
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-600 hover:bg-gray-50 transition-colors duration-200`}

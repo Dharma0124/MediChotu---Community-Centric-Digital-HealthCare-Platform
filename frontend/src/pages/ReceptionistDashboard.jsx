@@ -12,7 +12,7 @@ import {
   ArrowLeft, Clock, Mail, ChevronRight, X, 
   Eye, EyeOff, HeartPulse, Pencil, Star, MessageSquare,
   Power, CalendarOff, Trash2, AlertCircle, Plus, CheckCircle, ClipboardList,
-  Building2, Upload, Save, ShieldCheck, Bell, Menu
+  Building2, Upload, Save, ShieldCheck, Bell, Menu, User
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -83,6 +83,7 @@ export default function ReceptionistDashboard() {
   const [quickRegForm, setQuickRegForm] = useState({ firstName: '', lastName: '', phone: '', email: '', age: '', gender: '' });
   const [quickRegLoading, setQuickRegLoading] = useState(false);
   const [showQuickReg, setShowQuickReg] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   // Hospital Settings state
   const [hospitalData, setHospitalData] = useState(null);
@@ -497,9 +498,13 @@ export default function ReceptionistDashboard() {
 
   const Sidebar = () => (
     <div className={`w-64 bg-slate-900 text-white min-h-screen fixed left-0 top-0 p-4 flex flex-col transform transition-transform duration-300 ease-in-out md:translate-x-0 z-40 md:z-20 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
+      {/* Close button on mobile */}
+      <button onClick={() => setIsSidebarOpen(false)} className="md:hidden absolute top-4 right-4 p-2 hover:bg-slate-800 rounded-lg">
+        <X size={20} />
+      </button>
       
       {/* BRANDING HEADER */}
-      <div className="mb-8 px-2">
+      <div className="mb-8 px-2 mt-10 md:mt-0">
         <div className="flex items-center gap-2 text-orange-500 mb-1">
             <HeartPulse size={18} />
             <span className="font-bold text-sm tracking-wider uppercase">MediChotu</span>
@@ -879,32 +884,32 @@ export default function ReceptionistDashboard() {
       <Sidebar />
       {/* Header with Notification Bell */}
       <div className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-sm md:ml-64">
-        <div className="px-4 md:px-8 py-4 flex items-center justify-between">
+        <div className="px-3 sm:px-4 md:px-8 py-3 sm:py-4 flex items-center justify-between gap-2">
           {/* Mobile Menu Button */}
           <button
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className="md:hidden p-2 hover:bg-slate-100 rounded-lg transition-colors -ml-2"
+            className="md:hidden p-2 hover:bg-slate-100 rounded-lg transition-colors -ml-2 flex-shrink-0"
             title="Toggle sidebar"
           >
-            <Menu size={24} className="text-slate-600" />
+            <Menu size={22} className="text-slate-600" />
           </button>
-          <h1 className="text-xl font-bold text-gray-900 flex-1 md:flex-none">MediChotu Hospital</h1>
-          <div className="flex items-center gap-4">
+          <h1 className="text-lg sm:text-xl font-bold text-gray-900 flex-1 truncate">MediChotu Hospital</h1>
+          <div className="flex items-center gap-2 sm:gap-4">
             {/* Notification Bell */}
             <div className="relative">
               <button 
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 rounded-full hover:bg-slate-100 transition-colors"
+                className="relative p-2 rounded-full hover:bg-slate-100 transition-colors flex-shrink-0"
               >
-                <Bell size={22} className="text-slate-600" />
+                <Bell size={20} className="text-slate-600" />
                 {notifications.filter(n => !n.isRead).length > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold w-5 h-5 flex items-center justify-center rounded-full">
+                  <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[8px] font-bold w-4 h-4 flex items-center justify-center rounded-full">
                     {notifications.filter(n => !n.isRead).length}
                   </span>
                 )}
               </button>
               {showNotifications && (
-                <div className="absolute right-0 top-12 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 max-h-96 overflow-y-auto">
+                <div className="absolute right-0 top-12 w-72 sm:w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 max-h-96 overflow-y-auto">
                   <div className="p-3 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white rounded-t-xl">
                     <h3 className="font-bold text-slate-800 text-sm">Notifications</h3>
                     <div className="flex items-center gap-2">
@@ -938,6 +943,26 @@ export default function ReceptionistDashboard() {
                       </div>
                     ))
                   )}
+                </div>
+              )}
+            </div>
+            {/* Mobile Profile Menu */}
+            <div className="relative">
+              <button
+                onClick={() => setShowProfileMenu(!showProfileMenu)}
+                className="md:hidden p-2 rounded-full hover:bg-slate-100 transition-colors flex-shrink-0"
+              >
+                <User size={20} className="text-slate-600" />
+              </button>
+              {showProfileMenu && (
+                <div className="absolute right-0 top-12 w-48 bg-white rounded-xl shadow-2xl border border-slate-200 z-50">
+                  <div className="p-3 border-b border-slate-100 bg-slate-50">
+                    <p className="font-semibold text-slate-800 text-sm">{adminProfile?.hospitalName || 'Admin'}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">{adminProfile?.email || 'Receptionist'}</p>
+                  </div>
+                  <button onClick={() => { handleLogout(); setShowProfileMenu(false); }} className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 font-medium transition-colors">
+                    <LogOut size={16} /> Sign Out
+                  </button>
                 </div>
               )}
             </div>
@@ -1093,24 +1118,24 @@ export default function ReceptionistDashboard() {
                 )}
 
                 {activeTab === 'add-doctor' && (
-                  <div className="max-w-2xl mx-auto bg-white p-8 rounded-xl shadow-sm border">
-                    <h3 className="text-xl font-bold mb-6 text-slate-800">Register New Doctor</h3>
+                  <div className="max-w-2xl mx-auto bg-white p-4 sm:p-8 rounded-xl shadow-sm border">
+                    <h3 className="text-lg sm:text-xl font-bold mb-6 text-slate-800">Register New Doctor</h3>
                     <form onSubmit={handleAddDoctor} className="space-y-6">
-                      <div className="grid grid-cols-2 gap-6">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">First Name</label>
-                            <input required type="text" className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                            <input required type="text" className="w-full p-2 sm:p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
                                 value={newDoc.firstName} onChange={e => setNewDoc({...newDoc, firstName: e.target.value})} />
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">Last Name</label>
-                            <input required type="text" className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                            <input required type="text" className="w-full p-2 sm:p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
                                 value={newDoc.lastName} onChange={e => setNewDoc({...newDoc, lastName: e.target.value})} />
                         </div>
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
-                        <input required type="email" className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                        <input required type="email" className="w-full p-2 sm:p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
                             value={newDoc.email} onChange={e => setNewDoc({...newDoc, email: e.target.value})} />
                       </div>
                       
@@ -1120,7 +1145,7 @@ export default function ReceptionistDashboard() {
                         <div className="relative">
                             <input 
                                 type={showDocPassword ? "text" : "password"}
-                                className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 pr-10"
+                                className="w-full p-2 sm:p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 pr-10 text-sm"
                                 placeholder="Set initial password (e.g. Welcome123)"
                                 value={newDoc.password} 
                                 onChange={e => setNewDoc({...newDoc, password: e.target.value})} 
@@ -1135,10 +1160,10 @@ export default function ReceptionistDashboard() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-6">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">Specialty</label>
-                            <select required className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                            <select required className="w-full p-2 sm:p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
                                 value={newDoc.specialty} onChange={e => setNewDoc({...newDoc, specialty: e.target.value})}>
                                 <option value="">Select Specialty</option>
                                 {SPECIALTIES.map(s => <option key={s} value={s}>{s}</option>)}
@@ -1146,27 +1171,27 @@ export default function ReceptionistDashboard() {
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">Contact</label>
-                            <input required type="text" className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                            <input required type="text" className="w-full p-2 sm:p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
                                 value={newDoc.contact} onChange={e => setNewDoc({...newDoc, contact: e.target.value})} />
                         </div>
                       </div>
-                      <div className="pt-4 flex gap-4">
-                        <button type="button" onClick={() => setActiveTab('doctors')} className="px-6 py-2 border rounded-lg hover:bg-slate-50">Cancel</button>
-                        <button type="submit" className="px-6 py-2 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700">Register</button>
+                      <div className="pt-4 flex gap-2 sm:gap-4 flex-col sm:flex-row">
+                        <button type="button" onClick={() => setActiveTab('doctors')} className="px-6 py-2 border rounded-lg hover:bg-slate-50 text-sm font-medium">Cancel</button>
+                        <button type="submit" className="px-6 py-2 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 text-sm">Register</button>
                       </div>
                     </form>
                   </div>
                 )}
 
                 {activeTab === 'walk-in' && (
-                  <div className="max-w-2xl mx-auto bg-white p-8 rounded-xl shadow-sm border">
-                    <h3 className="text-xl font-bold mb-6 text-slate-800 flex items-center gap-2"><ClipboardList size={20}/> Walk-In Appointment</h3>
+                  <div className="max-w-2xl mx-auto bg-white p-4 sm:p-8 rounded-xl shadow-sm border">
+                    <h3 className="text-lg sm:text-xl font-bold mb-6 text-slate-800 flex items-center gap-2"><ClipboardList size={20}/> Walk-In Appointment</h3>
                     <form onSubmit={handleWalkInBooking} className="space-y-5">
                       {/* Select Doctor */}
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">Doctor *</label>
                         <select value={walkInDoctorId} onChange={e => setWalkInDoctorId(e.target.value)} required
-                          className="w-full p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                          className="w-full p-2 sm:p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                           <option value="">Select a doctor</option>
                           {doctors.map(d => <option key={d.id} value={d.id}>Dr. {d.firstName} {d.lastName} — {d.specialty}</option>)}
                         </select>
@@ -1217,9 +1242,9 @@ export default function ReceptionistDashboard() {
                         </div>
                       )}
                       {showQuickReg && (
-                        <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg space-y-3">
+                        <div className="p-3 sm:p-4 bg-blue-50 border border-blue-200 rounded-lg space-y-3">
                           <h4 className="text-sm font-bold text-blue-800 flex items-center gap-1"><UserPlus size={14}/> Quick Register</h4>
-                          <div className="grid grid-cols-2 gap-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
                             <input placeholder="First Name *" value={quickRegForm.firstName} onChange={e => setQuickRegForm({...quickRegForm, firstName: e.target.value})} className="p-2 border border-blue-200 rounded-lg text-sm outline-none" />
                             <input placeholder="Last Name" value={quickRegForm.lastName} onChange={e => setQuickRegForm({...quickRegForm, lastName: e.target.value})} className="p-2 border border-blue-200 rounded-lg text-sm outline-none" />
                             <input placeholder="Phone *" value={quickRegForm.phone} onChange={e => setQuickRegForm({...quickRegForm, phone: e.target.value})} className="p-2 border border-blue-200 rounded-lg text-sm outline-none" />
@@ -1229,9 +1254,9 @@ export default function ReceptionistDashboard() {
                               <option value="">Gender</option><option value="MALE">Male</option><option value="FEMALE">Female</option><option value="OTHER">Other</option>
                             </select>
                           </div>
-                          <div className="flex gap-2">
+                          <div className="flex gap-2 flex-col sm:flex-row">
                             <button type="button" onClick={handleQuickRegister} disabled={quickRegLoading}
-                              className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 disabled:opacity-50">
+                              className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 disabled:opacity-50 flex-1 sm:flex-none">
                               {quickRegLoading ? 'Registering...' : 'Register & Select'}
                             </button>
                             <button type="button" onClick={() => setShowQuickReg(false)}
@@ -1285,8 +1310,8 @@ export default function ReceptionistDashboard() {
 
                 {/* ── Hospital Settings Tab ── */}
                 {activeTab === 'settings' && (
-                  <div className="max-w-3xl mx-auto bg-white p-8 rounded-xl shadow-sm border">
-                    <h3 className="text-xl font-bold mb-6 text-slate-800 flex items-center gap-2"><Building2 size={20}/> Hospital Settings</h3>
+                  <div className="max-w-3xl mx-auto bg-white p-4 sm:p-8 rounded-xl shadow-sm border">
+                    <h3 className="text-lg sm:text-xl font-bold mb-6 text-slate-800 flex items-center gap-2"><Building2 size={20}/> Hospital Settings</h3>
 
                     {hospitalData?.verificationStatus && (
                       <div className={`mb-6 p-3 rounded-lg text-sm flex items-center gap-2 ${hospitalData.verificationStatus === 'VERIFIED' ? 'bg-green-50 border border-green-200 text-green-700' : hospitalData.verificationStatus === 'REJECTED' ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-amber-50 border border-amber-200 text-amber-700'}`}>
@@ -1300,20 +1325,20 @@ export default function ReceptionistDashboard() {
                       {/* Name (read-only) */}
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">Hospital Name</label>
-                        <input readOnly value={hospitalData?.name || ''} className="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 text-slate-500 cursor-not-allowed text-sm" />
+                        <input readOnly value={hospitalData?.name || ''} className="w-full p-2 sm:p-2.5 border border-slate-200 rounded-lg bg-slate-50 text-slate-500 cursor-not-allowed text-sm" />
                       </div>
 
                       {/* City + State */}
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1">City *</label>
                           <input required value={hospitalForm.city} onChange={e => setHospitalForm({...hospitalForm, city: e.target.value})}
-                            className="w-full p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+                            className="w-full p-2 sm:p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
                         </div>
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1">State</label>
                           <select value={hospitalForm.state} onChange={e => setHospitalForm({...hospitalForm, state: e.target.value})}
-                            className="w-full p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            className="w-full p-2 sm:p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                             <option value="">Select State</option>
                             {['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Chandigarh','Puducherry','Jammu and Kashmir','Ladakh'].map(s => (
                               <option key={s} value={s}>{s}</option>
@@ -1327,15 +1352,15 @@ export default function ReceptionistDashboard() {
                         <label className="block text-sm font-medium text-slate-700 mb-1">Full Address</label>
                         <input value={hospitalForm.address} onChange={e => setHospitalForm({...hospitalForm, address: e.target.value})}
                           placeholder="Building, Street, Area"
-                          className="w-full p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+                          className="w-full p-2 sm:p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
                       </div>
 
                       {/* Type + Beds */}
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1">Hospital Type</label>
                           <select value={hospitalForm.hospitalType} onChange={e => setHospitalForm({...hospitalForm, hospitalType: e.target.value})}
-                            className="w-full p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            className="w-full p-2 sm:p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                             <option value="">Select Type</option>
                             <option value="Government">Government</option>
                             <option value="Private">Private</option>
@@ -1346,17 +1371,17 @@ export default function ReceptionistDashboard() {
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1">Total Beds</label>
                           <input type="number" min="0" value={hospitalForm.totalBeds} onChange={e => setHospitalForm({...hospitalForm, totalBeds: e.target.value})}
-                            className="w-full p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+                            className="w-full p-2 sm:p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
                         </div>
                       </div>
 
                       {/* Contact + Emergency */}
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1">Contact Number</label>
                           <input value={hospitalForm.contactNumber} onChange={e => setHospitalForm({...hospitalForm, contactNumber: e.target.value})}
                             placeholder="Phone number" 
-                            className="w-full p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+                            className="w-full p-2 sm:p-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
                         </div>
                         <div className="flex items-end pb-1">
                           <label className="flex items-center gap-2 cursor-pointer">
@@ -1369,7 +1394,7 @@ export default function ReceptionistDashboard() {
                       </div>
 
                       {/* Registration Document */}
-                      <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
+                      <div className="p-3 sm:p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
                         <label className="block text-sm font-medium text-slate-700">Registration Document</label>
                         {hospitalForm.registrationDocument ? (
                           <div className="flex items-center gap-3">
