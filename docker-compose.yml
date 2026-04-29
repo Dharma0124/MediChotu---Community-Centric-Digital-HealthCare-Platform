@@ -15,23 +15,23 @@ services:
       PORT: 8080
       
       # Database (MongoDB Atlas - use your actual connection string)
-      MONGODB_URI: ${MONGODB_URI:-mongodb+srv://demo_user:demo_password@healthcaredb.mongodb.net/healthcare}
+      MONGODB_URI: ${MONGODB_URI}
       MONGODB_DATABASE: ${MONGODB_DATABASE:-HealthCareDB}
       
       # JWT Token
-      JWT_SECRET: ${JWT_SECRET:-645267556B58703273357638792F423F4528482B4D6251655468576D5A713474}
+      JWT_SECRET: ${JWT_SECRET}
       
       # AI / APIs
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-AIzaSyAn7RDNiC8NbxhTHGaefHu64PPUZO9sE7U}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
       
       # Email Service
-      MAIL_USERNAME: ${MAIL_USERNAME:-medichotu.testmail@gmail.com}
-      MAIL_PASSWORD: ${MAIL_PASSWORD:-tvffaccjltibjnkb}
-      MAIL_FROM: ${MAIL_FROM:-noreply@medichotu.com}
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_FROM: ${MAIL_FROM:-medichotu.testmail@gmail.com}
       MAIL_BRAND_NAME: ${MAIL_BRAND_NAME:-MediChotu}
       
       # Admin
-      ADMIN_SECRET_KEY: ${ADMIN_SECRET_KEY:-MediChotu-Admin-CCDHP}
+      ADMIN_SECRET_KEY: ${ADMIN_SECRET_KEY}
       
       # Deployment URLs
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
