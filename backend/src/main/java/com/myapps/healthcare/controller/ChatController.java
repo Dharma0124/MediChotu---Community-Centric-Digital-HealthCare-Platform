@@ -230,6 +230,13 @@ public class ChatController {
             return ResponseEntity.ok(new ChatResponse(session.getId(), aiResponse, "TEXT"));
         } catch (Exception e) {
             log.error("❌ ChatController error: {}", e.getMessage(), e);
+            log.error("❌ Exception class: {}", e.getClass().getName());
+            log.error("❌ Full stack trace:", e);
+            
+            // Log API key status for debugging
+            String apiKey = System.getenv("GEMINI_API_KEY");
+            log.error("❌ GEMINI_API_KEY present in environment: {}", apiKey != null && !apiKey.isBlank());
+            
             chatSessionRepository.save(session); // save the user message at least
             return ResponseEntity.ok(new ChatResponse(session.getId(),
                     "I'm sorry, I'm unable to process your request right now. Please try again later.", "TEXT"));
@@ -426,6 +433,34 @@ public class ChatController {
             if (d.getSpecialty() != null && !d.getSpecialty().isBlank()) specs.add(d.getSpecialty().trim());
         }
         return ResponseEntity.ok(new ArrayList<>(specs));
+    }
+
+    /** Health check endpoint to verify Gemini API configuration. */
+    @GetMapping("/health")
+    public ResponseEntity<Map<String, Object>> chatHealth() {
+        Map<String, Object> health = new LinkedHashMap<>();
+        
+        // Check if API key is present
+        String apiKey = System.getenv("GEMINI_API_KEY");
+        boolean apiKeyPresent = apiKey != null && !apiKey.isBlank();
+        health.put("gemini_api_key_configured", apiKeyPresent);
+        
+        // Test ChatClient
+        try {
+            String testResponse = chatClient.prompt()
+                    .user("Say 'OK' in one word only")
+                    .call()
+                    .content();
+            health.put("chatclient_status", "working");
+            health.put("sample_response", testResponse);
+        } catch (Exception e) {
+            health.put("chatclient_status", "error");
+            health.put("error_message", e.getMessage());
+            health.put("error_class", e.getClass().getSimpleName());
+            log.error("❌ ChatClient health check failed: {}", e.getMessage(), e);
+        }
+        
+        return ResponseEntity.ok(health);
     }
 
     /** Close a chat session. */
