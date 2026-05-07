@@ -216,9 +216,9 @@ export default function DashboardPage() {
           setDoctorAvailability({});
         }
 
-        // Refresh specialties from current result set
-        const specs = [...new Set(docRes.data.map(d => d.specialty).filter(Boolean))].sort();
-        setSpecialties(specs);
+        // Always fetch all specialties from API, don't filter by city
+        const specRes = await api.get(`/api/public/doctors/specialties`).catch(() => ({ data: [] }));
+        setSpecialties(specRes.data);
       } catch (err) {
         console.error('Error loading location data', err);
       } finally {

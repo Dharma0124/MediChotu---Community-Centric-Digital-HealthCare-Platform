@@ -107,6 +107,8 @@ public class ChatFunctionConfig {
     @Description("Search the hospital database for available doctors by specialty and optional city. Returns doctor details with available appointment slots.")
     public Function<DoctorSearchRequest, String> searchDoctors() {
         return request -> {
+            log.info("🔍 searchDoctors called: specialty='{}', city='{}'", request.specialty(), request.city());
+            
             List<Doctor> doctors = findDoctors(request.specialty(), request.city());
 
             if (doctors.isEmpty()) {
@@ -114,8 +116,11 @@ public class ChatFunctionConfig {
                 if (request.city() != null && !request.city().isBlank()) {
                     msg += " in " + request.city();
                 }
+                log.warn("⚠️ No doctors found for specialty: {}", request.specialty());
                 return msg + ". Try searching without a city filter.";
             }
+
+            log.info("✅ Found {} doctors for specialty: {}", doctors.size(), request.specialty());
 
             // Capture structured data for the ChatController to return as DOCTOR_LIST
             List<Map<String, Object>> structured = doctors.stream()
@@ -149,6 +154,7 @@ public class ChatFunctionConfig {
                     }
                 } catch (Exception e) {
                     // slot lookup failure — skip
+                    log.debug("Could not fetch slots for doctor {}: {}", d.getId(), e.getMessage());
                 }
 
                 return sb.toString();
